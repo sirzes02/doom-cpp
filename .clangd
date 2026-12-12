@@ -1,0 +1,20 @@
+# compile_commands.json of the dev preset (cmake --preset dev)
+CompileFlags:
+  CompilationDatabase: build/dev
+# clangd runs clang-tidy with .clang-tidy, so its findings show in the editor. By default it skips the checks it
+# considers slow (misc-const-correctness among them), which CI does run: run them all, so the editor and CI agree.
+Diagnostics:
+  ClangTidy:
+    FastCheckFilter: None
+---
+# The original C code is only there to be read: it has no compile commands, so hide its diagnostics
+If:
+  PathMatch: reference/.*
+Diagnostics:
+  Suppress: '*'
+---
+# Same as ExtraArgs in test/.clang-tidy: Catch2's macros use __COUNTER__
+If:
+  PathMatch: test/.*
+CompileFlags:
+  Add: [-Wno-unknown-warning-option, -Wno-c2y-extensions]

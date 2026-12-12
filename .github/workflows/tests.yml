@@ -1,0 +1,114 @@
+name: Tests
+
+# A change that only touches documentation builds nothing
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "LICENSE"
+  pull_request:
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "LICENSE"
+
+# A new push to the same branch or pull request cancels the run that is still going: only the last one matters
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Homebrew: skip the slow index update and post-install work on every CI run (the runner image is recent enough)
+env:
+  HOMEBREW_NO_AUTO_UPDATE: 1
+  HOMEBREW_NO_INSTALL_CLEANUP: 1
+  HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: 1
+
+# Three jobs, each with a reason of its own; every build turns warnings into errors:
+#   lint       formatting and clang-tidy, without building: the quickest to fail
+#   sanitize   build and tests with ASan + UBSan
+#   coverage   build and tests with coverage, which may not drop below its minimum
+# There is no plain Debug build: it would run the same tests as the other two and find nothing they miss.
+jobs:
+  lint:
+    name: Lint (format + clang-tidy)
+    # macOS, like the dev machines, so CI and ./scripts/tidy.sh report the same findings
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # Local action: needs the checkout above (.github/actions/setup)
+      - name: Set up build tools
+        uses: ./.github/actions/setup
+
+      - name: Check formatting
+        run: ./scripts/format.sh --check
+
+      # The version is pinned: a newer clang-tidy brings new checks. Change it here and in scripts/setup.sh together.
+      - name: Install clang-tidy
+        run: pipx install clang-tidy==22.1.8
+
+      # Only configure: clang-tidy needs compile_commands.json, not a build
+      - name: Configure
+        run: cmake --preset dev
+
+      - name: Run clang-tidy
+        run: ./scripts/tidy.sh
+
+  sanitize:
+    name: Sanitizers (ASan + UBSan)
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up build tools
+        uses: ./.github/actions/setup
+
+      - name: Configure
+        run: cmake --preset sanitize -DDOOM_WARNINGS_AS_ERRORS=ON
+
+      - name: Build
+        run: cmake --build --preset sanitize
+
+      - name: Run tests
+        run: ctest --preset sanitize --parallel 4
+
+  coverage:
+    name: Coverage
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up build tools
+        uses: ./.github/actions/setup
+
+      # coverage.sh configures the preset again, and CMake keeps this option in its cache
+      - name: Configure
+        run: cmake --preset coverage -DDOOM_WARNINGS_AS_ERRORS=ON
+
+      # pipefail: without it the step would pass even when coverage.sh fails, since tee succeeds
+      - name: Measure coverage
+        shell: bash
+        run: |
+          set -o pipefail
+          ./scripts/coverage.sh | tee coverage.txt
+
+      - name: Add summary
+        run: |
+          echo '### Test coverage' >> "$GITHUB_STEP_SUMMARY"
+          echo '```text' >> "$GITHUB_STEP_SUMMARY"
+          sed -n '/^Filename/,/^TOTAL/p' coverage.txt >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload HTML report
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-report
+          path: build/coverage/coverage

@@ -1,0 +1,26 @@
+# Build output: every CMake preset builds in build/<preset>/ (see CMakePresets.json)
+/build/
+CMakeUserPresets.json
+
+# id Software's original source, only to read it: scripts/setup.sh downloads it
+/reference/
+
+# Game data: the WADs of Doom are copyrighted and never go in the repository
+/wads/
+*.wad
+*.WAD
+
+# Coverage profiles written outside build/
+*.profraw
+*.profdata
+
+# Editors: only the shared recommendations, tasks and debug configurations are versioned
+.vscode/*
+!.vscode/extensions.json
+!.vscode/tasks.json
+!.vscode/launch.json
+.idea/
+.cache/
+
+# Operating systems
+.DS_Store

@@ -1,0 +1,39 @@
+{
+    // Run and Debug (F5), with the CodeLLDB extension (recommended in extensions.json). Each configuration builds the
+    // dev preset first.
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Debug doom",
+            "type": "lldb",
+            "request": "launch",
+            "program": "${workspaceFolder}/build/dev/doom",
+            "cwd": "${workspaceFolder}",
+            "preLaunchTask": "Build (dev)"
+        },
+        {
+            "name": "Debug all tests",
+            "type": "lldb",
+            "request": "launch",
+            "program": "${workspaceFolder}/build/dev/test/doom_test",
+            "cwd": "${workspaceFolder}",
+            "preLaunchTask": "Build (dev)"
+        },
+        {
+            "name": "Debug some tests",
+            "type": "lldb",
+            "request": "launch",
+            "program": "${workspaceFolder}/build/dev/test/doom_test",
+            "args": ["${input:testFilter}"],
+            "cwd": "${workspaceFolder}",
+            "preLaunchTask": "Build (dev)"
+        }
+    ],
+    "inputs": [
+        {
+            "id": "testFilter",
+            "type": "promptString",
+            "description": "TEST_CASE name or tag, such as [math]"
+        }
+    ]
+}

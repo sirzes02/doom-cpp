@@ -1,0 +1,10 @@
+# Line endings: the repository always stores LF, and checkouts use LF on every OS. Matches .editorconfig.
+* text=auto eol=lf
+
+# Must never get CRLF: the shell stops with "bad interpreter" on "#!/bin/bash\r"
+*.sh text eol=lf
+scripts/hooks/* text eol=lf
+
+# Binary files: no line-ending conversion and no text diffs
+*.wad binary
+*.png binary

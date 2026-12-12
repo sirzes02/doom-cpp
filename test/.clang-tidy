@@ -1,0 +1,12 @@
+---
+# Tests: the project's checks, minus the ones the Catch2 macros (TEST_CASE, CHECK, REQUIRE) trip by design.
+InheritParentConfig: true
+Checks: >
+  -bugprone-chained-comparison,
+  -cppcoreguidelines-avoid-do-while,
+  -readability-function-cognitive-complexity
+# bugprone-chained-comparison: CHECK(a == b) expands to a chained comparison to print both sides on failure.
+# cppcoreguidelines-avoid-do-while: CHECK and REQUIRE expand to a do-while.
+# readability-function-cognitive-complexity: every CHECK expands to branches, so a plain test reads as complex.
+# Catch2 names its tests with __COUNTER__, which clang 22 reports as an extension under -Wpedantic; Apple clang does not.
+ExtraArgs: ['-Wno-unknown-warning-option', '-Wno-c2y-extensions']

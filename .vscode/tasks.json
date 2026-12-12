@@ -1,0 +1,40 @@
+{
+    // Terminal > Run Task (Cmd+Shift+B builds). Every task runs from the project folder, like the scripts.
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Build (dev)",
+            "type": "shell",
+            "command": "cmake --build --preset dev",
+            "group": { "kind": "build", "isDefault": true },
+            "problemMatcher": "$gcc"
+        },
+        {
+            "label": "All tests (ctest)",
+            "type": "shell",
+            "command": "ctest --preset dev",
+            "dependsOn": "Build (dev)",
+            "group": { "kind": "test", "isDefault": true },
+            "problemMatcher": []
+        },
+        {
+            "label": "Run doom",
+            "type": "shell",
+            "command": "./build/dev/doom",
+            "dependsOn": "Build (dev)",
+            "problemMatcher": []
+        },
+        {
+            "label": "Format",
+            "type": "shell",
+            "command": "./scripts/format.sh",
+            "problemMatcher": []
+        },
+        {
+            "label": "clang-tidy",
+            "type": "shell",
+            "command": "./scripts/tidy.sh",
+            "problemMatcher": "$gcc"
+        }
+    ]
+}
