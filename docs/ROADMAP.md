@@ -7,9 +7,9 @@ Mark a file when its C++ version and tests are done. Names in `src/` may change 
 
 Small files with no dependencies. At the end: the arithmetic of the whole game.
 
-- [ ] `m_fixed` → `src/math/Fixed`: 16.16 fixed-point numbers
+- [x] `m_fixed` → `src/math/Fixed`: 16.16 fixed-point numbers
 - [ ] `doomtype.h`: `byte`, `boolean`, `MAXINT`: read only, standard C++ types replace it
-- [ ] `m_random` → `src/math/Random`: the 256-value random table
+- [x] `m_random` → `src/math/Random`: the 256-value random table
 - [ ] `m_bbox` → `src/math/BoundingBox`
 - [ ] `tables` → `src/math/Angle`, `src/math/Tables`: angles and sine, tangent tables
 - [ ] `m_argv` → `src/app/Arguments`
