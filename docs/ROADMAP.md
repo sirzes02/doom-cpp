@@ -19,7 +19,7 @@ Small files with no dependencies. At the end: the arithmetic of the whole game.
 
 At the end: a program that lists the contents of `doom1.wad`.
 
-- [ ] `z_zone`: read only, replaced by RAII (docs/adr/0002)
+- [x] `z_zone`: read only, replaced by RAII (docs/adr/0002)
 - [ ] `w_wad` → `src/wad/WadFile`
 - [ ] `doomdata.h` → `src/wad/MapFormat`: maps as they are stored
 
