@@ -20,14 +20,15 @@ Small files with no dependencies. At the end: the arithmetic of the whole game.
 At the end: a program that lists the contents of `doom1.wad`.
 
 - [x] `z_zone`: read only, replaced by RAII (docs/adr/0002)
-- [ ] `w_wad` → `src/wad/WadFile`
-- [ ] `doomdata.h` → `src/wad/MapFormat`: maps as they are stored
+- [ ] `w_wad` → `src/wad/WadFile`: reads one WAD; several at once (`-file`) are missing, for when there is a window
+- [ ] `doomdata.h` → `src/wad/MapFormat`: vertexes and lines are done; the other lumps come in phase 5
 
 ## Phase 3: pictures
 
 At the end: the title screen saved as an image file.
 
-- [ ] `v_video` → `src/video/Screen`: the 320x200 screen and patches
+- [ ] `v_video` → `src/video/Screen`, `src/video/Palette`: patches and palettes are done; gamma correction, flipped
+  patches and block copies come when something uses them
 - [ ] `doomdef`, `doomstat`: split between the files that use each part
 
 ## Phase 4: window and input
