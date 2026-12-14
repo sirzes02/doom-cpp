@@ -48,16 +48,6 @@ std::string toUpper(std::string_view text) {
     return upper;
 }
 
-Bytes lumpNamed(const wad::WadFile& wad, std::string_view name) {
-    const auto number = wad.find(name);
-
-    if (!number) {
-        throw std::runtime_error("lump not found: " + std::string(name));
-    }
-
-    return wad.data(wad.lumps()[*number]);
-}
-
 // What there is in `data` from `offset`, up to `size` bytes
 Bytes slice(Bytes data, std::size_t offset, std::size_t size) {
     if (offset > data.size()) {
@@ -189,8 +179,8 @@ Textures::Textures(const wad::WadFile& wad) {
 }
 
 void Textures::addLump(const wad::WadFile& wad, std::string_view lump) {
-    const std::vector<std::string> patchNames = readPatchName(lumpNamed(wad, "PNAMES"));
-    const Bytes data = lumpNamed(wad, lump);
+    const std::vector<std::string> patchNames = readPatchName(wad.data("PNAMES"));
+    const Bytes data = wad.data(lump);
     const int count = wad::readInt32(data, 0);
 
     for (int i = 0; i < count; ++i) {
@@ -208,7 +198,7 @@ void Textures::addLump(const wad::WadFile& wad, std::string_view lump) {
         for (int j = 0; j < pieceCount; ++j) {
             const std::size_t offset = entry + kTextureHeaderSize + (static_cast<std::size_t>(j) * kPieceSize);
             const auto patchNumber = static_cast<std::size_t>(wad::readInt16(data, offset + 4));
-            const Bytes patch = lumpNamed(wad, patchNames.at(patchNumber));
+            const Bytes patch = wad.data(patchNames.at(patchNumber));
             pieces.push_back({.left = wad::readInt16(data, offset),
                               .top = wad::readInt16(data, offset + 2),
                               .width = video::readPatchHeader(patch).width,

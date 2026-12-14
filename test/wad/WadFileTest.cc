@@ -25,6 +25,8 @@ TEST_CASE("WadFile gives the contents of a lump", "[wad]") {
     REQUIRE(data.size() == 2);
     CHECK(data[0] == std::byte{'c'});
     CHECK(data[1] == std::byte{'d'});
+    CHECK(wad.data("first")[0] == std::byte{'a'});
+    CHECK_THROWS_AS(wad.data("THIRD"), std::runtime_error);
 }
 
 TEST_CASE("WadFile finds the last lump with a name, in any case", "[wad]") {

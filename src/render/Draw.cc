@@ -28,7 +28,7 @@ void drawColumn(video::Screen& screen, int x, int first, int last, const Texture
     std::size_t pixel = (static_cast<std::size_t>(first) * video::Screen::kWidth) + static_cast<std::size_t>(x);
 
     for (int y = first; y <= last; ++y) {
-        pixels[pixel] = column.pixels[(row >> math::Fixed::kFractionBits) % Texture::kRows];
+        pixels[pixel] = column.colors[column.pixels[(row >> math::Fixed::kFractionBits) % Texture::kRows]];
         pixel += video::Screen::kWidth;
         row += step;
     }

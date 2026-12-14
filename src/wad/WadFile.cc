@@ -109,4 +109,14 @@ std::span<const std::byte> WadFile::data(const Lump& lump) const {
     return std::span(bytes_).subspan(lump.position, lump.size);
 }
 
+std::span<const std::byte> WadFile::data(std::string_view name) const {
+    const auto number = find(name);
+
+    if (!number) {
+        throw std::runtime_error("lump not found: " + std::string(name));
+    }
+
+    return data(lumps_[*number]);
+}
+
 } // namespace doom::wad

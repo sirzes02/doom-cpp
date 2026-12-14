@@ -44,7 +44,20 @@ inline std::string makeTexture(std::string_view title, int width, int height,
     return bytes;
 }
 
-// A WAD with these patches, called P0, P1..., and these textures. The game never draws the first one
+// A COLORMAP where the lights change nothing, except color 255: it becomes the number of the map, to know which one is
+// used
+inline std::string makeColorMap() {
+    std::string bytes;
+    for (int map = 0; map < 34; ++map) {
+        for (int color = 0; color < 255; ++color) {
+            bytes += static_cast<char>(color);
+        }
+        bytes += static_cast<char>(map);
+    }
+    return bytes;
+}
+
+// A WAD with these patches, called P0, P1..., these textures and makeColorMap. The game never draws the first one
 inline std::vector<std::byte> makeTextures(const std::vector<std::string>& patches,
                                            const std::vector<std::string>& textures) {
     std::vector<std::string> names;
@@ -62,8 +75,9 @@ inline std::vector<std::byte> makeTextures(const std::vector<std::string>& patch
     }
     directory += definitions;
 
-    std::vector<std::pair<std::string_view, std::string_view>> lumps = {{"PNAMES", patchNames},
-                                                                        {"TEXTURE1", directory}};
+    const std::string colorMap = makeColorMap();
+    std::vector<std::pair<std::string_view, std::string_view>> lumps = {
+        {"PNAMES", patchNames}, {"COLORMAP", colorMap}, {"TEXTURE1", directory}};
     for (std::size_t i = 0; i < patches.size(); ++i) {
         lumps.emplace_back(names[i], patches[i]);
     }

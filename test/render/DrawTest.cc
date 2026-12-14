@@ -27,25 +27,29 @@ TEST_CASE("drawColumn stretches a column of a texture", "[render]") {
     // Each pixel is the number of its row
     std::array<std::uint8_t, Texture::kRows> rows{};
     std::iota(rows.begin(), rows.end(), std::uint8_t{0});
+    // The light gives 100 more to each color
+    std::array<std::uint8_t, 256> colors{};
+    std::iota(colors.begin(), colors.end(), std::uint8_t{100});
     Screen screen;
 
     // Twice as large, with its row 10 at the center of the screen
     doom::render::drawColumn(screen, 7, 90, 120,
-                             {.pixels = rows, .top = Fixed::fromInt(10), .scale = Fixed::fromInt(2)});
+                             {.pixels = rows, .top = Fixed::fromInt(10), .scale = Fixed::fromInt(2), .colors = colors});
     CHECK(pixelAt(screen, 7, 89) == 0);
-    CHECK(pixelAt(screen, 7, 90) == 5);
-    CHECK(pixelAt(screen, 7, 100) == 10);
-    CHECK(pixelAt(screen, 7, 102) == 10); // the step is a bit less than 1/2: 0xffffffff instead of 2 to the 32
-    CHECK(pixelAt(screen, 7, 103) == 11);
+    CHECK(pixelAt(screen, 7, 90) == 105);
+    CHECK(pixelAt(screen, 7, 100) == 110);
+    CHECK(pixelAt(screen, 7, 102) == 110); // the step is a bit less than 1/2: 0xffffffff instead of 2 to the 32
+    CHECK(pixelAt(screen, 7, 103) == 111);
     CHECK(pixelAt(screen, 7, 121) == 0);
     CHECK(pixelAt(screen, 8, 100) == 0);
 
     // It is repeated every 128 rows
-    doom::render::drawColumn(screen, 9, 100, 100,
-                             {.pixels = rows, .top = Fixed::fromInt(130), .scale = Fixed::fromInt(1)});
-    CHECK(pixelAt(screen, 9, 100) == 2);
+    doom::render::drawColumn(
+        screen, 9, 100, 100,
+        {.pixels = rows, .top = Fixed::fromInt(130), .scale = Fixed::fromInt(1), .colors = colors});
+    CHECK(pixelAt(screen, 9, 100) == 102);
 
     doom::render::drawColumn(screen, 8, 100, 99,
-                             {.pixels = rows, .top = Fixed::fromInt(10), .scale = Fixed::fromInt(1)});
+                             {.pixels = rows, .top = Fixed::fromInt(10), .scale = Fixed::fromInt(1), .colors = colors});
     CHECK(pixelAt(screen, 8, 100) == 0);
 }

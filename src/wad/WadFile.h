@@ -34,6 +34,8 @@ public:
 
     // The contents of a lump (W_CacheLumpNum). They are valid as long as this WadFile exists.
     std::span<const std::byte> data(const Lump& lump) const;
+    // The same for the last lump with that name (W_CacheLumpName). Throws std::runtime_error if there is none.
+    std::span<const std::byte> data(std::string_view name) const;
 
 private:
     std::vector<std::byte> bytes_;

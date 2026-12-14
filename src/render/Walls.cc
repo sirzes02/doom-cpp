@@ -14,6 +14,7 @@
 #include "play/Map.h"
 #include "render/ColumnClipper.h"
 #include "render/Draw.h"
+#include "render/Lights.h"
 #include "render/Textures.h"
 #include "render/View.h"
 
@@ -48,6 +49,22 @@ int lightOf(const play::Sector& sector) {
 
 bool hasSky(const play::Sector& sector) {
     return sector.ceilingPicture == kSky;
+}
+
+// The light of a wall. Those that go from east to west are a bit darker and those from north to south a bit lighter, so
+// that corners can be seen
+int wallLight(const play::Seg& seg, const play::Sector& front) {
+    const int light = front.lightLevel / 16;
+
+    if (seg.start->y == seg.end->y) {
+        return light - 1;
+    }
+
+    if (seg.start->x == seg.end->x) {
+        return light + 1;
+    }
+
+    return light;
 }
 
 std::uint8_t floorColor(const play::Sector& sector) {
@@ -298,7 +315,8 @@ void Walls::drawRange(const play::Seg& seg, const play::Sector& front, ColumnRan
         step = Fixed::fromRaw((lastScale - scale).raw() / (range.last - range.first));
     }
 
-    const Parts parts = partsOf(seg, front, view_->camera().z, *textures_);
+    const Parts parts = partsOf(seg, front, view_->camera().z, graphics_->textures);
+    const int light = wallLight(seg, front);
     Edge top(parts.top, scale, step);
     Edge bottom(parts.bottom, scale, step);
     Edge high(parts.high, scale, step);
@@ -318,9 +336,11 @@ void Walls::drawRange(const play::Seg& seg, const play::Sector& front, ColumnRan
         }
 
         const int column = textureColumn(view_->camera().angle + view_->angleOf(x) - normal, distance, textureOffset);
+        const ColorMap colors = graphics_->lights.forWall(light, scale);
         const auto drawTier = [&](const Tier& tier, int firstRow, int lastRow) {
-            drawColumn(*screen_, x, firstRow, lastRow,
-                       {.pixels = tier.texture->column(column), .top = tier.textureTop, .scale = scale});
+            drawColumn(
+                *screen_, x, firstRow, lastRow,
+                {.pixels = tier.texture->column(column), .top = tier.textureTop, .scale = scale, .colors = colors});
         };
 
         if (parts.middle.texture != nullptr) {

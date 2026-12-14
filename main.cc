@@ -24,7 +24,7 @@
 #include "platform/Window.h"
 #include "play/Map.h"
 #include "play/MapLoader.h"
-#include "render/Textures.h"
+#include "render/Graphics.h"
 #include "render/View.h"
 #include "render/Walls.h"
 #include "video/Palette.h"
@@ -88,18 +88,10 @@ void drawMap(const doom::wad::WadFile& wad, std::string_view name) {
     writeFile(std::format("{}.svg", name), doom::app::mapToSvg(vertexes, lines, areas));
 }
 
-std::span<const std::byte> findLump(const doom::wad::WadFile& wad, std::string_view name) {
-    const auto index = wad.find(name);
-    if (!index) {
-        throw std::runtime_error("lump not found: " + std::string(name));
-    }
-    return wad.data(wad.lumps()[*index]);
-}
-
 // A screen with a picture of the WAD in the middle
 doom::video::Screen drawPatch(const doom::wad::WadFile& wad, std::string_view name) {
     using doom::video::Screen;
-    const auto patch = findLump(wad, name);
+    const auto patch = wad.data(name);
     const auto header = doom::video::readPatchHeader(patch);
 
     Screen screen;
@@ -110,13 +102,13 @@ doom::video::Screen drawPatch(const doom::wad::WadFile& wad, std::string_view na
 }
 
 // What is seen from a place of the map, with the eyes at the height of the player's (VIEWHEIGHT)
-doom::video::Screen drawView(const doom::play::Map& map, const doom::render::Textures& textures,
+doom::video::Screen drawView(const doom::play::Map& map, const doom::render::Graphics& graphics,
                              doom::render::View& view, const doom::app::FreeWalk& walk) {
     constexpr auto kEyes = doom::math::Fixed::fromInt(41);
     const auto floor = map.sectorAt(walk.x(), walk.y()).floorHeight;
     view.setCamera({.x = walk.x(), .y = walk.y(), .z = floor + kEyes, .angle = walk.angle()});
     doom::video::Screen screen;
-    doom::render::Walls(view, textures, screen).draw(map);
+    doom::render::Walls(view, graphics, screen).draw(map);
 
     return screen;
 }
@@ -134,9 +126,10 @@ doom::app::FreeWalk walkFromStart(const doom::play::Map& map) {
 // The title screen and, after Enter, a walk through the first map. Until Escape or the window is closed
 void run(const doom::wad::WadFile& wad, const doom::video::Palette& palette) {
     using doom::app::EventType;
+
     const auto title = drawPatch(wad, "TITLEPIC");
     const auto map = doom::play::loadMap(wad, "E1M1");
-    const doom::render::Textures textures(wad);
+    const doom::render::Graphics graphics(wad);
 
     doom::platform::Window window("DOOM");
     window.setPalette(palette);
@@ -170,7 +163,7 @@ void run(const doom::wad::WadFile& wad, const doom::video::Palette& palette) {
             }
         }
 
-        window.show(onTitle ? title : drawView(map, textures, view, walk));
+        window.show(onTitle ? title : drawView(map, graphics, view, walk));
     }
 }
 
@@ -190,7 +183,7 @@ int main(int argc, char* argv[]) {
             drawMap(wad, *map);
         } else {
             const auto paletteIndex = std::stoul(std::string(arguments.valueAfter("-palette").value_or("0")));
-            const auto palette = doom::video::readPalette(findLump(wad, "PLAYPAL"), paletteIndex);
+            const auto palette = doom::video::readPalette(wad.data("PLAYPAL"), paletteIndex);
 
             if (const auto patch = arguments.valueAfter("-patch")) {
                 writeFile(std::format("{}.ppm", *patch), doom::app::screenToPpm(drawPatch(wad, *patch), palette));

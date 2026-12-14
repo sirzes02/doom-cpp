@@ -7,7 +7,7 @@
 
 #include "play/Map.h"
 #include "render/ColumnClipper.h"
-#include "render/Textures.h"
+#include "render/Graphics.h"
 #include "render/View.h"
 #include "video/Screen.h"
 
@@ -19,12 +19,11 @@ struct RowRange {
     int last = View::kHeight - 1;
 };
 
-// Draws one picture of the map. For now all its walls have the same light, and floors, ceilings and the sky have plain
-// colors.
+// Draws one picture of the map. For now its floors, ceilings and sky have plain colors.
 class Walls {
 public:
-    Walls(const View& view, const Textures& textures, video::Screen& screen)
-        : view_(&view), textures_(&textures), screen_(&screen) {}
+    Walls(const View& view, const Graphics& graphics, video::Screen& screen)
+        : view_(&view), graphics_(&graphics), screen_(&screen) {}
 
     void draw(const play::Map& map);
 
@@ -36,7 +35,7 @@ private:
     std::optional<ColumnRange> columnsOf(const play::Seg& seg) const;
 
     const View* view_;
-    const Textures* textures_;
+    const Graphics* graphics_;
     video::Screen* screen_;
     ColumnClipper clipper_;
     // What the steps and upper walls leave free in each column (ceilingclip and floorclip, which hold the row before

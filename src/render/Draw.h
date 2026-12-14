@@ -3,6 +3,7 @@
 #pragma once
 
 #include "math/Fixed.h"
+#include "render/Lights.h"
 #include "render/Textures.h"
 #include "video/Screen.h"
 
@@ -13,6 +14,7 @@ struct TexturedColumn {
     Texture::Column pixels;
     math::Fixed top;   // the height of its first row, from the camera (dc_texturemid)
     math::Fixed scale; // the pixels of the screen that each one of the texture takes. More than 0
+    ColorMap colors;   // its light (dc_colormap)
 };
 
 // Draws the rows from `first` to `last`, both included, of the column x of the screen (R_DrawColumn). Nothing if

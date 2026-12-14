@@ -10,7 +10,7 @@
 #include "math/Fixed.h"
 #include "play/Map.h"
 #include "play/MapLoader.h"
-#include "render/Textures.h"
+#include "render/Graphics.h"
 #include "render/View.h"
 #include "support/MakeMap.h"
 #include "support/MakeTextures.h"
@@ -20,9 +20,9 @@
 using doom::math::Angle;
 using doom::math::Fixed;
 using doom::math::kAngle180;
-using doom::play::Line;
+using doom::math::kAngle90;
 using doom::play::Map;
-using doom::render::Textures;
+using doom::render::Graphics;
 using doom::render::View;
 using doom::testsupport::makePatch;
 using doom::testsupport::makeTexture;
@@ -43,8 +43,8 @@ std::string plain(char color) {
 }
 
 // Plain textures, to know which one is drawn, and two where each pixel is its column or its row
-const Textures& textures() {
-    static const Textures kTextures = [] {
+const Graphics& graphics() {
+    static const Graphics kGraphics = [] {
         std::vector<std::string> columns;
         columns.reserve(64);
         std::string rows;
@@ -54,19 +54,20 @@ const Textures& textures() {
         for (int i = 0; i < 128; ++i) {
             rows += static_cast<char>(i);
         }
-        return Textures(WadFile(
-            makeTextures({plain(10), plain(20), plain(30), plain(40), makePatch(columns), makePatch({64, rows})},
-                         {
-                             makeTexture("FIRST", 64, 128, {place(0)}),
-                             makeTexture("STARTAN3", 64, 128, {place(0)}),
-                             makeTexture("STEP1", 64, 128, {place(1)}),
-                             makeTexture("BROWN1", 64, 128, {place(2)}),
-                             makeTexture("DOOR", 64, 128, {place(3)}),
-                             makeTexture("COLUMNS", 64, 128, {place(4)}),
-                             makeTexture("ROWS", 64, 72, {place(5)}),
-                         })));
+        return Graphics(WadFile(makeTextures(
+            {plain(10), plain(20), plain(30), plain(40), makePatch(columns), makePatch({64, rows}), plain('\xff')},
+            {
+                makeTexture("FIRST", 64, 128, {place(0)}),
+                makeTexture("STARTAN3", 64, 128, {place(0)}),
+                makeTexture("STEP1", 64, 128, {place(1)}),
+                makeTexture("BROWN1", 64, 128, {place(2)}),
+                makeTexture("DOOR", 64, 128, {place(3)}),
+                makeTexture("COLUMNS", 64, 128, {place(4)}),
+                makeTexture("ROWS", 64, 72, {place(5)}),
+                makeTexture("LIGHT", 64, 128, {place(6)}),
+            })));
     }();
-    return kTextures;
+    return kGraphics;
 }
 
 // What is seen from the first room, in the middle of it or at another x
@@ -74,7 +75,7 @@ Screen look(const Map& map, Angle angle, int x = 32) {
     View view;
     view.setCamera({.x = Fixed::fromInt(x), .y = Fixed::fromInt(32), .z = Fixed::fromInt(40), .angle = angle});
     Screen screen;
-    doom::render::Walls(view, textures(), screen).draw(map);
+    doom::render::Walls(view, graphics(), screen).draw(map);
     return screen;
 }
 
@@ -162,7 +163,7 @@ TEST_CASE("Walls puts the first row of a texture where the line says", "[render]
     CHECK(pixelAt(look(map, kAngle180), 160, 102) == 68);
 
     // From the floor, 40 under the eyes, the texture of 72 gets 32 over them
-    map.lines[0].flags = Line::kLowerFromBottom;
+    map.lines[0].flags = 16; // ML_DONTPEGBOTTOM   (first row of a texture)
     map.sides[0].rowOffset = Fixed{};
     CHECK(pixelAt(look(map, kAngle180), 160, 102) == 32);
 }
@@ -173,7 +174,7 @@ TEST_CASE("Walls moves the texture of a door with it", "[render]") {
     // The door, 32 units away, ends 10 under the eyes. Its last row is there, and at the eyes the one 10 before
     map.sectors[1].ceilingHeight = Fixed::fromInt(30);
     CHECK(pixelAt(look(map, Angle{}), 160, 102) == 62);
-    map.lines[1].flags = Line::kUpperFromTop;
+    map.lines[1].flags = 8; // ML_DONTPEGTOP      (the door)
     CHECK(pixelAt(look(map, Angle{}), 160, 102) == 88);
 }
 
@@ -182,6 +183,36 @@ TEST_CASE("Walls can start the texture of a step at the ceiling", "[render]") {
     map.sides[1].bottomTexture = "ROWS";
     map.sectors[1].floorHeight = Fixed::fromInt(50); // 10 over the eyes
     CHECK(pixelAt(look(map, Angle{}), 160, 102) == 10);
-    map.lines[1].flags = Line::kLowerFromBottom;
+    map.lines[1].flags = 16; // ML_DONTPEGBOTTOM   (the step)
     CHECK(pixelAt(look(map, Angle{}), 160, 102) == 88);
+}
+
+TEST_CASE("Walls are darker with less light and farther away", "[render]") {
+    Map map = twoRooms();
+    map.sides[0].middleTexture = "LIGHT";
+    map.sides[3].middleTexture = "LIGHT";
+    // Light 6, and 1 more for going from south to north: it starts at the map 32. At 32 units, the lightest: 23 less
+    map.sectors[0].lightLevel = 96;
+    CHECK(pixelAt(look(map, kAngle180), 160, 100) == 9);
+    map.sectors[0].lightLevel = 80;
+    CHECK(pixelAt(look(map, kAngle180), 160, 100) == 13);
+
+    // The wall of the other room, at 96 and at 124 units
+    map.sectors[1].lightLevel = 128;
+    CHECK(pixelAt(look(map, Angle{}), 160, 100) == 11);
+    CHECK(pixelAt(look(map, Angle{}, 4), 160, 100) == 14);
+}
+
+TEST_CASE("Walls have another light in each direction", "[render]") {
+    Map map = twoRooms();
+    map.sides[0].middleTexture = "LIGHT";
+    map.sectors[0].lightLevel = 96;
+    // From west to east, at the north of the room
+    map.vertexes[0] = {.x = Fixed{}, .y = Fixed::fromInt(64)};
+    map.vertexes[1] = {.x = Fixed::fromInt(64), .y = Fixed::fromInt(64)};
+    map.segs[0].angle = Angle{};
+    CHECK(pixelAt(look(map, kAngle90), 160, 100) == 17);
+    // A bit diagonal
+    map.vertexes[1].y = Fixed::fromInt(65);
+    CHECK(pixelAt(look(map, kAngle90), 160, 100) == 13);
 }
