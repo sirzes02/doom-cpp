@@ -20,6 +20,7 @@
 #include "app/TicCounter.h"
 #include "app/Version.h"
 #include "math/Fixed.h"
+#include "math/Random.h"
 #include "platform/Window.h"
 #include "play/Map.h"
 #include "play/MapLoader.h"
@@ -128,7 +129,8 @@ void run(const doom::wad::WadFile& wad, const doom::video::Palette& palette) {
 
     const auto title = drawPatch(wad, "TITLEPIC");
     const auto map = doom::play::loadMap(wad, "E1M1");
-    const auto objects = doom::play::spawnObjects(map);
+    doom::math::Random random; // P_Random: the numbers of the simulation
+    auto objects = doom::play::spawnObjects(map, random);
     const doom::render::Graphics graphics(wad);
 
     doom::platform::Window window("DOOM");
@@ -160,6 +162,7 @@ void run(const doom::wad::WadFile& wad, const doom::video::Palette& palette) {
         for (int left = tics.advanceTo(std::chrono::duration_cast<std::chrono::microseconds>(time)); left > 0; --left) {
             if (!onTitle) {
                 walk.update(keyboard);
+                doom::play::update(objects);
             }
         }
 

@@ -7,27 +7,46 @@
 
 #include "math/Angle.h"
 #include "math/Fixed.h"
+#include "math/Random.h"
+#include "play/Info.h"
+#include "play/InfoIds.h"
 #include "play/Map.h"
 #include "wad/MapFormat.h"
 
 namespace doom::play {
 
-// A thing that is in the map: a monster, a barrel, a weapon to take... For now, only what is needed to see it.
+// A thing that is in the map (mobj_t): a monster, a barrel, a weapon to take... For now, only what is needed to see it.
 struct MapObject {
     math::Fixed x;
     math::Fixed y;
     math::Fixed z; // its feet
     math::Angle angle;
-    std::string_view sprite; // 4 letters
+    // What is seen now, from its state
+    std::string_view sprite;
     int frame = 0;
-    bool isBright = false; // it is seen with all the light, like a lamp (FF_FULLBRIGHT)
+    bool isBright = false;
     const Sector* sector = nullptr;
+
+    ObjectKind kind = ObjectKind::Player;
+    StateId state = StateId::Null;
+    int tics = State::kForever; // how long it will still be in its state
 };
 
 // The direction a thing looks in. There are only 8: the degrees in between are lost.
 math::Angle angleOf(const wad::MapThing& thing);
 
-// The things that are in the map at the start, for one player and the medium skill (P_SpawnMapThing).
-std::vector<MapObject> spawnObjects(const Map& map);
+// A new thing on the floor, or hanging from the ceiling if its kind does, in its first state (P_SpawnMobj).
+MapObject spawn(ObjectKind kind, const Map& map, math::Fixed x, math::Fixed y, math::Random& random);
+
+// The things that are in the map at the start, for one player and the medium skill (P_SpawnMapThing). Throws
+// std::runtime_error if the map has an unknown one.
+std::vector<MapObject> spawnObjects(const Map& map, math::Random& random);
+
+// Moves a thing to another state, and on to the next ones while they last 0 tics. False if it has to disappear
+// (P_SetMobjState).
+bool setState(MapObject& object, StateId id);
+
+// Moves all the things one tic (P_MobjThinker). For now, they only go through their states.
+void update(std::vector<MapObject>& objects);
 
 } // namespace doom::play

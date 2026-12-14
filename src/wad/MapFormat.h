@@ -120,7 +120,7 @@ struct MapNode {
     std::int16_t dx = 0;
     std::int16_t dy = 0;
     // What is at each side of the line: 0 is its right and 1 its left
-    std::array<MapBox, 2> boxes{}; // top, bottom, left and right
+    std::array<MapBox, 2> boxes{};
     std::array<std::uint16_t, 2> children{};
 };
 

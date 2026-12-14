@@ -42,7 +42,7 @@ std::vector<Post> readPosts(std::span<const std::byte> patch, std::size_t offset
         std::ranges::transform(patch.subspan(start, length), post.pixels.begin(),
                                [](std::byte color) { return std::to_integer<std::uint8_t>(color); });
         posts.push_back(std::move(post));
-        offset = start + length + 1; // and another unused byt
+        offset = start + length + 1; // and another unused byte
     }
 
     return posts;

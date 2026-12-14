@@ -1,15 +1,17 @@
-// Ported from linuxdoom-1.10/p_mobj.c and info.c
+// Ported from linuxdoom-1.10/p_mobj.c
 // Copyright (C) 1993-1996 by id Software, Inc. Licensed under the GNU GPL v2 (see LICENSE).
 #include "play/MapObject.h"
 
-#include <algorithm>
-#include <array>
 #include <cstdint>
-#include <string_view>
+#include <format>
+#include <stdexcept>
 #include <vector>
 
 #include "math/Angle.h"
 #include "math/Fixed.h"
+#include "math/Random.h"
+#include "play/Info.h"
+#include "play/InfoIds.h"
 #include "play/Map.h"
 #include "wad/MapFormat.h"
 
@@ -17,38 +19,54 @@ namespace doom::play {
 
 namespace {
 
-// How a kind of thing is seen at the start
-struct Look {
-    std::int16_t type = 0; // its number in the map
-    std::string_view sprite;
-    char frame = 'A';
-    bool isBright = false;
-};
+// Places that are not a thing: where the players start, and where they start in a deathmatch
+constexpr int kLastPlayerStart = 4;
+constexpr int kDeathmatchStart = 11;
 
-// Only the things of E1M1. The rest will come in phase 6, with the whole tables of info.c
-constexpr std::array kLooks = {
-    Look{.type = 10, .sprite = "PLAY", .frame = 'W', .isBright = false},   // the remains of a player
-    Look{.type = 12, .sprite = "PLAY", .frame = 'W', .isBright = false},   // the same
-    Look{.type = 15, .sprite = "PLAY", .frame = 'N', .isBright = false},   // a dead player
-    Look{.type = 24, .sprite = "POL5", .frame = 'A', .isBright = false},   // a pool of blood and bones
-    Look{.type = 35, .sprite = "CBRA", .frame = 'A', .isBright = true},    // a candelabra
-    Look{.type = 48, .sprite = "ELEC", .frame = 'A', .isBright = false},   // a tall technological pillar
-    Look{.type = 2001, .sprite = "SHOT", .frame = 'A', .isBright = false}, // the shotgun
-    Look{.type = 2007, .sprite = "CLIP", .frame = 'A', .isBright = false}, // bullets
-    Look{.type = 2008, .sprite = "SHEL", .frame = 'A', .isBright = false}, // shells
-    Look{.type = 2011, .sprite = "STIM", .frame = 'A', .isBright = false}, // a stimpack
-    Look{.type = 2012, .sprite = "MEDI", .frame = 'A', .isBright = false}, // a medikit
-    Look{.type = 2014, .sprite = "BON1", .frame = 'A', .isBright = false}, // a health potion
-    Look{.type = 2015, .sprite = "BON2", .frame = 'A', .isBright = false}, // an armor helmet
-    Look{.type = 2018, .sprite = "ARM1", .frame = 'A', .isBright = false}, // the green armor
-    Look{.type = 2019, .sprite = "ARM2", .frame = 'A', .isBright = false}, // the blue armor
-    Look{.type = 2028, .sprite = "COLU", .frame = 'A', .isBright = true},  // a lamp
-    Look{.type = 2035, .sprite = "BAR1", .frame = 'A', .isBright = false}, // a barrel
-    Look{.type = 2048, .sprite = "AMMO", .frame = 'A', .isBright = false}, // a box of bullets
-    Look{.type = 2049, .sprite = "SBOX", .frame = 'A', .isBright = false}, // a box of shells
-    Look{.type = 3001, .sprite = "TROO", .frame = 'A', .isBright = false}, // an imp
-    Look{.type = 3004, .sprite = "POSS", .frame = 'A', .isBright = false}, // a former human
-};
+void enterState(MapObject& object, StateId id) {
+    const State& state = stateOf(id);
+    object.state = id;
+    object.tics = state.tics;
+    object.sprite = state.sprite;
+    object.frame = state.frame;
+    object.isBright = state.isBright;
+}
+
+// If a thing is there with one player and the medium skill
+bool isInGame(const wad::MapThing& thing) {
+    constexpr int kMediumSkill = 2;      // MTF_NORMAL
+    constexpr int kOnlyMultiplayer = 16; // without a name in the original
+
+    if (thing.type <= kLastPlayerStart) {
+        return thing.type == wad::MapThing::kPlayer1Start;
+    }
+
+    return thing.type != kDeathmatchStart && (thing.options & kOnlyMultiplayer) == 0 &&
+           (thing.options & kMediumSkill) != 0;
+}
+
+ObjectKind kindOfThing(const wad::MapThing& thing) {
+    if (thing.type == wad::MapThing::kPlayer1Start) {
+        return ObjectKind::Player;
+    }
+
+    if (const auto kind = kindOf(thing.type)) {
+        return *kind;
+    }
+
+    throw std::runtime_error(std::format("unknown thing {} at ({}, {})", thing.type, thing.x, thing.y));
+}
+
+// P_MobjThinker, the last part. False if the thing has to disappear
+bool updateState(MapObject& object) {
+    if (object.tics == State::kForever) {
+        return true;
+    }
+
+    --object.tics;
+
+    return object.tics != 0 || setState(object, stateOf(object.state).next);
+}
 
 } // namespace
 
@@ -56,32 +74,67 @@ math::Angle angleOf(const wad::MapThing& thing) {
     return math::Angle::fromRaw(math::kAngle45.raw() * static_cast<std::uint32_t>(thing.angle / 45));
 }
 
-std::vector<MapObject> spawnObjects(const Map& map) {
-    constexpr int kMediumSkill = 2;      // MTF_NORMAL
-    constexpr int kOnlyMultiplayer = 16; // without a name in the original
+MapObject spawn(ObjectKind kind, const Map& map, math::Fixed x, math::Fixed y, math::Random& random) {
+    const ObjectInfo& info = infoOf(kind);
+    const Sector& sector = map.sectorAt(x, y);
+    const bool hangs = (info.flags & flags::kSpawnCeiling) != 0;
+
+    // Which player a monster looks for first (lastlook). There is only one, but the number has to be taken: if not,
+    // all the ones after it would change
+    random.next();
+
+    MapObject object;
+    object.x = x;
+    object.y = y;
+    object.z = hangs ? sector.ceilingHeight - info.height : sector.floorHeight;
+    object.sector = &sector;
+    object.kind = kind;
+    enterState(object, info.spawnState); // without its action: the map is not ready yet
+
+    return object;
+}
+
+std::vector<MapObject> spawnObjects(const Map& map, math::Random& random) {
     std::vector<MapObject> objects;
 
     for (const wad::MapThing& thing : map.things) {
-        const auto* const look = std::ranges::find(kLooks, thing.type, &Look::type);
-
-        if ((thing.options & kMediumSkill) == 0 || (thing.options & kOnlyMultiplayer) != 0 || look == kLooks.end()) {
+        if (!isInGame(thing)) {
             continue;
         }
 
         const auto x = math::Fixed::fromInt(thing.x);
         const auto y = math::Fixed::fromInt(thing.y);
-        const Sector& sector = map.sectorAt(x, y);
-        objects.push_back({.x = x,
-                           .y = y,
-                           .z = sector.floorHeight,
-                           .angle = angleOf(thing),
-                           .sprite = look->sprite,
-                           .frame = look->frame - 'A',
-                           .isBright = look->isBright,
-                           .sector = &sector});
+        MapObject object = spawn(kindOfThing(thing), map, x, y, random);
+        object.angle = angleOf(thing);
+
+        // Each one starts at another moment of its animation, so that they do not all move at once
+        if (object.tics > 0) {
+            object.tics = 1 + (random.next() % object.tics);
+        }
+
+        objects.push_back(object);
     }
 
     return objects;
+}
+
+bool setState(MapObject& object, StateId id) {
+    while (id != StateId::Null) {
+        enterState(object, id);
+        // Here the original calls the action of the state. They will come with the monsters and the weapons
+
+        if (object.tics != 0) {
+            return true;
+        }
+
+        id = stateOf(id).next;
+    }
+
+    return false;
+}
+
+void update(std::vector<MapObject>& objects) {
+    std::erase_if(objects, [](MapObject& object) { return !updateState(object); });
 }
 
 } // namespace doom::play
