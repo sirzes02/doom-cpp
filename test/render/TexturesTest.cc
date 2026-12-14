@@ -92,3 +92,24 @@ TEST_CASE("Textures needs its lumps", "[render]") {
         Textures(WadFile(makeTextures({makePatch({"abcd"}).substr(0, 8)}, {makeTexture("BAD", 1, 4, {place(0)})}))),
         std::out_of_range);
 }
+
+TEST_CASE("Texture knows its holes", "[render]") {
+    const Textures textures(WadFile(makeTextures({makePatch({".ab.", "c..d"}, '.'), makePatch({"12"})},
+                                                 {
+                                                     makeTexture("FIRST", 2, 4, {place(0)}),
+                                                     makeTexture("HOLES", 2, 4, {place(0, 0, 1)}),
+                                                     makeTexture("PASTED", 2, 4, {place(0), place(1, 1, 2)}),
+                                                 })));
+    const Texture* holes = textures.find("HOLES");
+    REQUIRE(holes->posts(0).size() == 1);
+    CHECK(holes->posts(0)[0].top == 1); // a single patch does not move
+    REQUIRE(holes->posts(3).size() == 2);
+    CHECK(holes->posts(3)[1].top == 3);
+    CHECK(holes->posts(3)[1].pixels.front() == 'd');
+
+    // With two patches, the posts of both
+    const auto pasted = textures.find("PASTED")->posts(1);
+    REQUIRE(pasted.size() == 3);
+    CHECK(pasted[2].top == 2);
+    CHECK(pasted[2].pixels.front() == '1');
+}

@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "math/Fixed.h"
+#include "render/Posts.h"
 #include "video/Screen.h"
 #include "wad/ByteOrder.h"
 #include "wad/Names.h"
@@ -30,7 +31,6 @@ constexpr std::size_t kTextureHeaderSize = 22; // maptexture_t
 constexpr std::size_t kPieceSize = 10;         // mappatch_t
 constexpr std::size_t kPatchHeaderSize = 8;    // patch_t
 constexpr std::size_t kPostHeaderSize = 3;     // post_t and an unused byte
-constexpr int kLastPost = 0xff;
 
 // A patch and its place in a texture (texpatch_t)
 struct Piece {
@@ -49,14 +49,6 @@ Bytes slice(Bytes data, std::size_t offset, std::size_t size) {
     return data.subspan(offset, std::min(size, data.size() - offset));
 }
 
-int byteAt(Bytes data, std::size_t offset) {
-    if (offset >= data.size()) {
-        throw std::out_of_range("damaged patch");
-    }
-
-    return std::to_integer<int>(data[offset]);
-}
-
 // Where the posts of a column of the patch start
 std::size_t columnOffset(Bytes patch, int column) {
     return static_cast<std::size_t>(wad::readInt32(patch, kPatchHeaderSize + (static_cast<std::size_t>(column) * 4)));
@@ -68,21 +60,17 @@ void copyBytes(Bytes from, std::span<std::uint8_t> to) {
 
 // Puts a column of a patch over what there is in `column`, cutting what is out of it (R_DrawColumnInCache)
 void pasteColumn(Bytes patch, std::size_t offset, int top, std::span<std::uint8_t> column) {
-    while (byteAt(patch, offset) != kLastPost) {
-        const int length = byteAt(patch, offset + 1);
-        const int first = top + byteAt(patch, offset);
-        const int last = std::min(first + length, static_cast<int>(column.size()));
+    for (const Post& post : readPosts(patch, offset)) {
+        const int first = top + post.top;
+        const int last = std::min(first + static_cast<int>(post.pixels.size()), static_cast<int>(column.size()));
         const int start = std::max(first, 0);
 
         // A post that starts above the texture should lose its first pixels. The original loses the last ones, and so
         // do we
         if (start < last) {
-            const auto count = static_cast<std::size_t>(last - start);
-            copyBytes(slice(patch, offset + kPostHeaderSize, count),
-                      column.subspan(static_cast<std::size_t>(start), count));
+            std::ranges::copy(std::span(post.pixels).first(static_cast<std::size_t>(last - start)),
+                              column.subspan(static_cast<std::size_t>(start)).begin());
         }
-
-        offset += static_cast<std::size_t>(length) + 4;
     }
 }
 
@@ -95,15 +83,38 @@ template <typename Action> void forEachColumn(std::span<const Piece> pieces, int
     }
 }
 
+// How many patches there are in each column of the texture
+std::vector<int> countPatches(std::span<const Piece> pieces, int width) {
+    std::vector<int> counts(static_cast<std::size_t>(width));
+    forEachColumn(pieces, width, [&](const Piece&, std::size_t x, std::size_t) { ++counts[x]; });
+    return counts;
+}
+
+// The posts of each column of the texture. In the columns with several patches, the original reads as posts what is
+// not: the pixels of the composed column. They are seen as stripes of any color (the "Medusa effect"), and some crash
+// the game. No map of the original has them, so here they are just drawn well, one patch over another
+std::vector<std::vector<Post>> collectPosts(int width, std::span<const Piece> pieces) {
+    const std::vector<int> patchColumns = countPatches(pieces, width);
+    std::vector<std::vector<Post>> columns(static_cast<std::size_t>(width));
+
+    forEachColumn(pieces, width, [&](const Piece& piece, std::size_t x, std::size_t offset) {
+        for (Post& post : readPosts(piece.patch, offset)) {
+            // As in `compose`, a single patch does not move
+            post.top += patchColumns[x] > 1 ? piece.top : 0;
+            columns[x].push_back(std::move(post));
+        }
+    });
+
+    return columns;
+}
+
 // R_GenerateLookup and R_GenerateComposite. The columns with a single patch are not composed: the original draws them
 // from the patch itself, as they are, even if the texture puts it higher or lower. The others go one after another in
 // a block.
 std::vector<std::uint8_t> compose(int width, int height, std::span<const Piece> pieces) {
     const auto columns = static_cast<std::size_t>(width);
     const auto rows = static_cast<std::size_t>(height);
-
-    std::vector<int> patchColumns(columns);
-    forEachColumn(pieces, width, [&](const Piece&, std::size_t x, std::size_t) { ++patchColumns[x]; });
+    const std::vector<int> patchColumns = countPatches(pieces, width);
 
     std::vector<std::size_t> blockOffsets(columns);
     std::size_t blockSize = 0;
@@ -151,14 +162,17 @@ std::vector<std::string> readPatchName(Bytes data) {
 
 } // namespace
 
-Texture::Texture(int width, int height, std::vector<std::uint8_t> pixels)
+Texture::Texture(int width, int height, std::vector<std::uint8_t> pixels, std::vector<std::vector<Post>> posts)
     // The largest power of two that fits in the width, less one: a fast way to get the remainder
     : widthMask_(static_cast<int>(std::bit_floor(static_cast<unsigned>(width))) - 1),
-      height_(math::Fixed::fromInt(height)), pixels_(std::move(pixels)) {}
+      height_(math::Fixed::fromInt(height)), pixels_(std::move(pixels)), posts_(std::move(posts)) {}
 
 Texture::Column Texture::column(int x) const {
-    const auto number = static_cast<std::size_t>(x & widthMask_);
-    return std::span(pixels_).subspan(number * kRows).first<kRows>();
+    return std::span(pixels_).subspan(wrap(x) * kRows).first<kRows>();
+}
+
+std::span<const Post> Texture::posts(int x) const {
+    return posts_[wrap(x)];
 }
 
 Textures::Textures(const wad::WadFile& wad) {
@@ -199,7 +213,7 @@ void Textures::addLump(const wad::WadFile& wad, std::string_view lump) {
 
         // If a name is repeated, the first one counts
         numbers_.try_emplace(wad::toUpper(wad::readText(data, entry, kNameSize)), textures_.size());
-        textures_.emplace_back(width, height, compose(width, height, pieces));
+        textures_.emplace_back(width, height, compose(width, height, pieces), collectPosts(width, pieces));
     }
 }
 

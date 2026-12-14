@@ -14,6 +14,7 @@
 #include "render/ColumnClipper.h"
 #include "render/Draw.h"
 #include "render/Lights.h"
+#include "render/MaskedWalls.h"
 #include "render/Planes.h"
 #include "render/Textures.h"
 #include "render/View.h"
@@ -65,9 +66,11 @@ Fixed scaleAt(const View& view, Angle columnAngle, Angle normal, Fixed distance)
     constexpr Fixed kLargest = Fixed::fromInt(64);
     constexpr Fixed kSmallest = Fixed::fromRaw(256);
     const Angle direction = view.camera().angle + columnAngle;
-    // They are cosines, but the original reads them as sines 90 degrees ahead. It matters: the table repeats its first
-    // quarter at the end for the cosines, and some of those numbers are not exactly the same
-    const Fixed numerator = View::kProjection * math::sine(direction - normal + kAngle90);
+    const Angle fromWall = direction - normal + kAngle90;
+    // The first column can be a bit past the end of the wall, more than 180 degrees. The original reads there before
+    // the start of its sines, where it has the tangents
+    const Fixed sine = fromWall < kAngle180 ? math::sine(fromWall) : math::tangent(fromWall - kAngle180 - kAngle90);
+    const Fixed numerator = View::kProjection * sine;
     const Fixed denominator = distance * math::sine(columnAngle + kAngle90);
 
     // So close that the division would overflow
@@ -111,6 +114,7 @@ struct Parts {
     Tier middle;
     Tier upper;
     Tier lower;
+    Tier masked; // the texture with holes between two sectors
     // If the ceiling and the floor in front end at this line
     bool marksCeiling = true;
     bool marksFloor = true;
@@ -144,6 +148,17 @@ void addOpening(Parts& parts, const play::Seg& seg, const play::Sector& front, F
         parts.lower.textureTop = isFromBottom ? parts.top : parts.low;
     }
 
+    // It is drawn only once, not repeated up to the ceiling: it hangs from the lowest one or stands on the highest
+    // floor. Nothing can be seen through a closed door
+    if (!isSolid(seg, front)) {
+        parts.masked.texture = textures.find(side.middleTexture);
+        parts.masked.textureTop = std::min(front.ceilingHeight, back.ceilingHeight) - eyes;
+        if (parts.masked.texture != nullptr && (seg.line->flags & play::Line::kLowerFromBottom) != 0) {
+            parts.masked.textureTop =
+                std::max(front.floorHeight, back.floorHeight) + parts.masked.texture->height() - eyes;
+        }
+    }
+
     const bool isOtherLight = back.lightLevel != front.lightLevel;
     const bool isClosed = isSolid(seg, front);
     parts.marksCeiling =
@@ -167,7 +182,7 @@ Parts partsOf(const play::Seg& seg, const play::Sector& front, Fixed eyes, const
         }
     }
 
-    for (Tier* tier : {&parts.middle, &parts.upper, &parts.lower}) {
+    for (Tier* tier : {&parts.middle, &parts.upper, &parts.lower, &parts.masked}) {
         tier->textureTop = tier->textureTop + seg.side->rowOffset;
     }
 
@@ -202,6 +217,7 @@ void Walls::draw(const play::Map& map) {
     clipper_ = ColumnClipper{};
     open_.fill(RowRange{});
     planes_.clear();
+    maskedWalls_.clear();
 
     for (const std::size_t number : map.bsp.nearToFar(view_->camera().x, view_->camera().y)) {
         if (clipper_.isFull()) {
@@ -220,6 +236,7 @@ void Walls::draw(const play::Map& map) {
     }
 
     planes_.draw();
+    maskedWalls_.draw();
 }
 
 // R_AddLine, the last part
@@ -317,6 +334,14 @@ void Walls::drawRange(const play::Seg& seg, const play::Sector& front, ColumnRan
         floorPlane_ = planes_.reserve(floorPlane_, range);
     }
 
+    MaskedWall masked{.texture = parts.masked.texture,
+                      .textureTop = parts.masked.textureTop,
+                      .light = light,
+                      .range = range,
+                      .scale = scale,
+                      .step = step,
+                      .columns = {},
+                      .open = {}};
     Edge top(parts.top, scale, step);
     Edge bottom(parts.bottom, scale, step);
     Edge high(parts.high, scale, step);
@@ -337,14 +362,11 @@ void Walls::drawRange(const play::Seg& seg, const play::Sector& front, ColumnRan
 
         const int column = textureColumn(view_->camera().angle + view_->angleOf(x) - normal, distance, textureOffset);
         const ColorMap colors = graphics_->lights.forWall(light, scale);
-        // The rows of the texture for each pixel: 1 / scale
-        const auto textureStep =
-            Fixed::fromRaw(static_cast<std::int32_t>(0xffffffffU / static_cast<std::uint32_t>(scale.raw())));
         const auto drawTier = [&](const Tier& tier, int firstRow, int lastRow) {
             drawColumn(*screen_, x, firstRow, lastRow,
                        {.pixels = tier.texture->column(column),
                         .top = tier.textureTop,
-                        .step = textureStep,
+                        .step = textureStep(scale),
                         .colors = colors});
         };
 
@@ -369,11 +391,20 @@ void Walls::drawRange(const play::Seg& seg, const play::Sector& front, ColumnRan
             open.last = last;
         }
 
+        if (masked.texture != nullptr) {
+            masked.columns.push_back(column);
+            masked.open.push_back(open);
+        }
+
         scale = scale + step;
         top.next();
         bottom.next();
         high.next();
         low.next();
+    }
+
+    if (masked.texture != nullptr) {
+        maskedWalls_.add(std::move(masked));
     }
 }
 

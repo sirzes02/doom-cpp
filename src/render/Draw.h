@@ -25,6 +25,22 @@ struct TexturedColumn {
 // `first` is below `last`. They have to be inside the screen.
 void drawColumn(video::Screen& screen, int x, int first, int last, const TexturedColumn& column);
 
+// The rows of a wall for each pixel at that scale: 1 / scale.
+math::Fixed textureStep(math::Fixed scale);
+
+// A column with holes and how it is seen.
+struct MaskedColumn {
+    std::span<const Post> posts;
+    math::Fixed top;   // the height of its row 0, from the camera
+    math::Fixed scale; // the pixels of the screen for each row (spryscale)
+    math::Fixed step;  // the rows for each pixel of the screen
+    ColorMap colors;
+};
+
+// Draws the pixels of a column that are between the rows `first` and `last`, both included, and leaves the holes as
+// they were (R_DrawMaskedColumn).
+void drawMaskedColumn(video::Screen& screen, int x, int first, int last, const MaskedColumn& column);
+
 // A row of a floor or a ceiling. The positions in the flat have 16 bits of fraction, like Fixed, but without sign: they
 // can overflow.
 struct TexturedSpan {

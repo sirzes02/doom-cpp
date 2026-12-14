@@ -1,7 +1,9 @@
 #pragma once
 
+#include <algorithm>
 #include <cstddef>
 #include <initializer_list>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -12,20 +14,35 @@
 
 namespace doom::testsupport {
 
-// A patch where each text is a column, from top to bottom, of up to 254 pixels
-inline std::string makePatch(const std::vector<std::string>& columns) {
+// A patch where each text is a column, from top to bottom, of up to 254 pixels. Those of the color `hole`, if there is
+// one, are left out
+inline std::string makePatch(const std::vector<std::string>& columns, std::optional<char> hole = std::nullopt) {
     const int width = static_cast<int>(columns.size());
     std::string header = numbers({width, static_cast<int>(columns.front().size()), 0, 0});
     std::string posts;
+
     for (const std::string& column : columns) {
         header += numbers({8 + (width * 4) + static_cast<int>(posts.size()), 0});
-        posts += '\0';
-        posts += static_cast<char>(column.size());
-        posts += '\0';
-        posts += column;
-        posts += '\0';
+        std::size_t start = 0;
+
+        while (start < column.size()) {
+            if (column[start] == hole) {
+                ++start;
+                continue;
+            }
+
+            const std::size_t end = hole ? std::min(column.find(*hole, start), column.size()) : column.size();
+            posts += static_cast<char>(start);
+            posts += static_cast<char>(end - start);
+            posts += '\0';
+            posts += column.substr(start, end - start);
+            posts += '\0';
+            start = end;
+        }
+
         posts += '\xff';
     }
+
     return header + posts;
 }
 

@@ -7,17 +7,20 @@
 #include "play/Map.h"
 #include "render/ColumnClipper.h"
 #include "render/Graphics.h"
+#include "render/MaskedWalls.h"
 #include "render/Planes.h"
 #include "render/View.h"
 #include "video/Screen.h"
 
 namespace doom::render {
 
-// Draws one picture of the map: its walls, and then the floors, ceilings and sky that can be seen between them.
+// Draws one picture of the map: its walls, then the floors, ceilings and sky that can be seen between them, and
+// then the walls with holes.
 class Walls {
 public:
     Walls(const View& view, const Graphics& graphics, video::Screen& screen)
-        : view_(&view), graphics_(&graphics), screen_(&screen), planes_(view, graphics, screen) {}
+        : view_(&view), graphics_(&graphics), screen_(&screen), planes_(view, graphics, screen),
+          maskedWalls_(graphics, screen) {}
 
     void draw(const play::Map& map);
 
@@ -39,6 +42,7 @@ private:
     // The planes of the sector that is being drawn
     std::size_t floorPlane_ = 0;
     std::size_t ceilingPlane_ = 0;
+    MaskedWalls maskedWalls_;
 };
 
 } // namespace doom::render

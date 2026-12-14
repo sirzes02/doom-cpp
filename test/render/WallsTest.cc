@@ -49,15 +49,21 @@ const Graphics& graphics() {
         std::vector<std::string> columns;
         columns.reserve(64);
         std::string rows;
+
         for (int i = 0; i < 64; ++i) {
             columns.emplace_back(128, static_cast<char>(i));
         }
+
         for (int i = 0; i < 128; ++i) {
             rows += static_cast<char>(i);
         }
+
+        // 8 rows of color 90, a hole of 16 and 8 rows of color 91
+        const std::string grating = std::string(8, 90) + std::string(16, '.') + std::string(8, 91);
+
         return Graphics(
             WadFile(makeTextures({plain(10), plain(20), plain(30), plain(40), makePatch(columns), makePatch({64, rows}),
-                                  plain('\xff'), plain(50)},
+                                  plain('\xff'), plain(50), makePatch(std::vector<std::string>(64, grating), '.')},
                                  {
                                      makeTexture("FIRST", 64, 128, {place(0)}),
                                      makeTexture("STARTAN3", 64, 128, {place(0)}),
@@ -68,9 +74,11 @@ const Graphics& graphics() {
                                      makeTexture("ROWS", 64, 72, {place(5)}),
                                      makeTexture("LIGHT", 64, 128, {place(6)}),
                                      makeTexture("SKY1", 64, 128, {place(7)}),
+                                     makeTexture("GRATING", 64, 32, {place(8)}),
                                  },
                                  {plainFlat("FLOOR4_8", 60), plainFlat("CEIL3_5", 70), plainFlat("NUKAGE1", 80)})));
     }();
+
     return kGraphics;
 }
 
@@ -219,4 +227,33 @@ TEST_CASE("Walls have another light in each direction", "[render]") {
     // A bit diagonal
     map.vertexes[1].y = Fixed::fromInt(65);
     CHECK(pixelAt(look(map, kAngle90), 160, 100) == 13);
+}
+
+TEST_CASE("Walls draws a grating over what is behind", "[render]") {
+    Map map = twoRooms();
+    map.sides[1].middleTexture = "GRATING";
+    // At 32 units, 5 pixels each. It hangs from the lowest ceiling, 32 over the eyes: its last row is at the eyes
+    const Screen hanging = look(map, Angle{});
+    CHECK(pixelAt(hanging, 160, 50) == 30); // the hole, with the wall at the end behind
+    CHECK(pixelAt(hanging, 160, 70) == 91);
+    CHECK(pixelAt(hanging, 160, 99) == 91);
+    CHECK(pixelAt(hanging, 160, 102) == 30); // it is not repeated
+
+    // Standing on the highest floor, 32 under the eyes: its first row is at the eyes
+    map.lines[1].flags = 16; // ML_DONTPEGBOTTOM
+    const Screen standing = look(map, Angle{});
+    CHECK(pixelAt(standing, 160, 98) == 30);
+    CHECK(pixelAt(standing, 160, 102) == 90);
+    CHECK(pixelAt(standing, 160, 145) == 30);
+
+    // A wall that is nearer hides it
+    CHECK(pixelAt(look(map, kAngle180), 160, 102) == 10);
+}
+
+TEST_CASE("Walls draws no grating in a closed door", "[render]") {
+    Map map = twoRooms();
+    map.sides[1].topTexture = "DOOR";
+    map.sides[1].middleTexture = "GRATING";
+    map.sectors[1].ceilingHeight = Fixed{};
+    CHECK(pixelAt(look(map, Angle{}), 160, 102) == 40);
 }

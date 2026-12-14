@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "math/Fixed.h"
+#include "render/Posts.h"
 #include "wad/WadFile.h"
 
 namespace doom::render {
@@ -26,17 +27,24 @@ public:
     using Column = std::span<const std::uint8_t, kRows>;
 
     // `pixels` has kRows for each column.
-    Texture(int width, int height, std::vector<std::uint8_t> pixels);
+    Texture(int width, int height, std::vector<std::uint8_t> pixels, std::vector<std::vector<Post>> posts);
 
     math::Fixed height() const { return height_; }
 
     // Any number is good, also negative: the texture is repeated along the wall (R_GetColumn).
     Column column(int x) const;
 
+    // The same column with its holes, for the textures that let see what is behind.
+    std::span<const Post> posts(int x) const;
+
 private:
+    // Which of its columns is x
+    std::size_t wrap(int x) const { return static_cast<std::size_t>(x & widthMask_); }
+
     int widthMask_;
     math::Fixed height_;
     std::vector<std::uint8_t> pixels_;
+    std::vector<std::vector<Post>> posts_;
 };
 
 // All the textures of a WAD (R_InitTextures). The original makes each one when it is first seen, to save memory. Today

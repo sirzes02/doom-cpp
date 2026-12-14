@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <numeric>
+#include <vector>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -78,4 +79,30 @@ TEST_CASE("drawSpan goes through a flat in any direction", "[render]") {
     CHECK(pixelAt(screen, 12, 5) == 64);
     CHECK(pixelAt(screen, 14, 5) == 1); // it is repeated
     CHECK(pixelAt(screen, 15, 5) == 0);
+}
+
+TEST_CASE("drawMaskedColumn leaves the holes as they were", "[render]") {
+    const std::vector<doom::render::Post> posts = {{.top = 0, .pixels = {1, 2}}, {.top = 4, .pixels = {3}}};
+    std::array<std::uint8_t, 256> colors{};
+    std::iota(colors.begin(), colors.end(), std::uint8_t{100}); // 100 more to each color
+    const Fixed two = Fixed::fromInt(2);
+    const doom::render::MaskedColumn column{
+        .posts = posts, .top = two, .scale = two, .step = doom::render::textureStep(two), .colors = colors};
+    const auto rowsOf = [](const Screen& screen) {
+        std::vector<int> rows;
+        for (int y = 95; y < 107; ++y) {
+            rows.push_back(pixelAt(screen, 7, y));
+        }
+        return rows;
+    };
+
+    // Twice as large, with its row 2 at the center of the screen
+    Screen screen;
+    doom::render::drawMaskedColumn(screen, 7, 0, 199, column);
+    CHECK(rowsOf(screen) == std::vector<int>{0, 101, 101, 102, 102, 0, 0, 0, 0, 103, 103, 0});
+
+    // Only what is between two rows
+    Screen cut;
+    doom::render::drawMaskedColumn(cut, 7, 97, 104, column);
+    CHECK(rowsOf(cut) == std::vector<int>{0, 0, 101, 102, 102, 0, 0, 0, 0, 103, 0, 0});
 }
