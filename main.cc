@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <chrono>
 #include <cstddef>
 #include <exception>
@@ -18,7 +19,9 @@
 #include "app/ScreenPpm.h"
 #include "app/TicCounter.h"
 #include "app/Version.h"
+#include "math/Fixed.h"
 #include "platform/Window.h"
+#include "render/Bsp.h"
 #include "video/Palette.h"
 #include "video/Screen.h"
 #include "wad/MapFormat.h"
@@ -45,10 +48,26 @@ void writeFile(const std::string& name, std::string_view contents) {
 }
 
 void drawMap(const doom::wad::WadFile& wad, std::string_view map) {
+    using doom::math::Fixed;
     using doom::wad::MapLump;
-    const auto vertexes = doom::wad::readVertexes(doom::wad::findMapLump(wad, map, MapLump::Vertexes));
-    const auto lines = doom::wad::readLineDefs(doom::wad::findMapLump(wad, map, MapLump::LineDefs));
-    writeFile(std::format("{}.svg", map), doom::app::mapToSvg(vertexes, lines));
+    using doom::wad::MapThing;
+
+    const auto read = [&](MapLump lump) { return doom::wad::findMapLump(wad, map, lump); };
+    const auto vertexes = doom::wad::readVertexes(read(MapLump::Vertexes));
+    const auto lines = doom::wad::readLineDefs(read(MapLump::LineDefs));
+    const auto segs = doom::wad::readSegs(read(MapLump::Segs));
+    const auto subSectors = doom::wad::readSubSectors(read(MapLump::SubSectors));
+    const auto things = doom::wad::readThings(read(MapLump::Things));
+    const auto player = std::ranges::find(things, MapThing::kPlayer1Start, &MapThing::type);
+
+    if (player == things.end()) {
+        throw std::runtime_error("the map has no place for the player");
+    }
+
+    const doom::render::Bsp bsp(doom::wad::readNodes(read(MapLump::Nodes)));
+    const auto order = bsp.nearToFar(Fixed::fromInt(player->x), Fixed::fromInt(player->y));
+    const auto areas = doom::app::colorSubSectors(vertexes, segs, subSectors, order);
+    writeFile(std::format("{}.svg", map), doom::app::mapToSvg(vertexes, lines, areas));
 }
 
 std::span<const std::byte> findLump(const doom::wad::WadFile& wad, std::string_view name) {

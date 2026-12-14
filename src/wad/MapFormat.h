@@ -52,7 +52,52 @@ struct MapLineDef {
     bool isTwoSided() const { return (flags & kTwoSided) != 0; };
 };
 
+// A thing placed on the map (mapthing_t): a monster, an item, a lamp... or where a player starts.
+struct MapThing {
+    static constexpr std::int16_t kPlayer1Start = 1;
+
+    std::int16_t x = 0;
+    std::int16_t y = 0;
+    std::int16_t angle = 0; // in degrees: 0 is east and 90 is north
+    std::int16_t type = 0;
+    std::int16_t options = 0; // the skill levels it appears in
+};
+
+// A piece of a line (mapseg_t). The tool that made the BSP cut the lines that crossed several subsectors.
+struct MapSeg {
+    std::uint16_t start = 0;
+    std::uint16_t end = 0;
+    std::int16_t angle = 0; // the 16 high bits of a math::Angle
+    std::uint16_t line = 0;
+    std::int16_t side = 0;   // which side of the line it is: 0 or 1
+    std::int16_t offset = 0; // from the start of the line to the start of the piece
+};
+
+// A convex piece of the map (mapsubsector_t): `segCount` segs in a row, from `firstSeg`.
+struct MapSubSector {
+    std::uint16_t segCount = 0;
+    std::uint16_t firstSeg = 0;
+};
+
+// A cut of the map in two by a straight line (mapnode_t): it goes through (x, y) in the direction (dx, dy).
+struct MapNode {
+    // NF_SUBSECTOR: with this bit, a child is the number of a subsector and not of another node
+    static constexpr std::uint16_t kSubSector = 0x8000;
+
+    std::int16_t x = 0;
+    std::int16_t y = 0;
+    std::int16_t dx = 0;
+    std::int16_t dy = 0;
+    // What is at each side of the line: 0 is its right and 1 its left
+    std::array<std::array<std::int16_t, 4>, 2> boxes{}; // top, bottom, left and right
+    std::array<std::uint16_t, 2> children{};
+};
+
 std::vector<MapVertex> readVertexes(std::span<const std::byte> data);
 std::vector<MapLineDef> readLineDefs(std::span<const std::byte> data);
+std::vector<MapThing> readThings(std::span<const std::byte> data);
+std::vector<MapSeg> readSegs(std::span<const std::byte> data);
+std::vector<MapSubSector> readSubSectors(std::span<const std::byte> data);
+std::vector<MapNode> readNodes(std::span<const std::byte> data);
 
 } // namespace doom::wad

@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <stdexcept>
+#include <vector>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -12,8 +13,70 @@ using doom::testsupport::makeWad;
 using doom::wad::findMapLump;
 using doom::wad::MapLump;
 using doom::wad::readLineDefs;
+using doom::wad::readNodes;
+using doom::wad::readSegs;
+using doom::wad::readSubSectors;
+using doom::wad::readThings;
 using doom::wad::readVertexes;
 using doom::wad::WadFile;
+
+namespace {
+
+// The numbers 0, 1, 2... of 2 bytes each, so that the value of a field says its position
+std::vector<std::byte> countingNumbers(std::size_t count) {
+    std::vector<std::byte> bytes;
+    for (std::size_t i = 0; i < count; ++i) {
+        bytes.push_back(static_cast<std::byte>(i));
+        bytes.push_back(std::byte{0});
+    }
+    return bytes;
+}
+
+} // namespace
+
+TEST_CASE("readThings reads every field of a thing", "[wad]") {
+    const auto things = readThings(countingNumbers(10));
+    REQUIRE(things.size() == 2);
+    CHECK(things[0].x == 0);
+    CHECK(things[0].y == 1);
+    CHECK(things[0].angle == 2);
+    CHECK(things[0].type == 3);
+    CHECK(things[0].options == 4);
+    CHECK(things[1].x == 5);
+}
+
+TEST_CASE("readSegs reads every field of a seg", "[wad]") {
+    const auto segs = readSegs(countingNumbers(12));
+    REQUIRE(segs.size() == 2);
+    CHECK(segs[0].start == 0);
+    CHECK(segs[0].end == 1);
+    CHECK(segs[0].angle == 2);
+    CHECK(segs[0].line == 3);
+    CHECK(segs[0].side == 4);
+    CHECK(segs[0].offset == 5);
+    CHECK(segs[1].start == 6);
+}
+
+TEST_CASE("readSubSectors reads how many segs and the first one", "[wad]") {
+    const auto subSectors = readSubSectors(countingNumbers(4));
+    REQUIRE(subSectors.size() == 2);
+    CHECK(subSectors[1].segCount == 2);
+    CHECK(subSectors[1].firstSeg == 3);
+}
+
+TEST_CASE("readNodes reads every field of a node", "[wad]") {
+    const auto nodes = readNodes(countingNumbers(28));
+    REQUIRE(nodes.size() == 2);
+    CHECK(nodes[0].x == 0);
+    CHECK(nodes[0].y == 1);
+    CHECK(nodes[0].dx == 2);
+    CHECK(nodes[0].dy == 3);
+    CHECK(nodes[0].boxes[0][0] == 4);
+    CHECK(nodes[0].boxes[1][3] == 11);
+    CHECK(nodes[0].children[0] == 12);
+    CHECK(nodes[0].children[1] == 13);
+    CHECK(nodes[1].x == 14);
+}
 
 TEST_CASE("findMapLump counts from the name of the map", "[wad]") {
     const WadFile wad(makeWad({{"E1M1", ""}, {"THINGS", "a"}, {"LINEDEFS", "bb"}, {"E1M2", ""}, {"THINGS", "ccc"}}));

@@ -48,7 +48,7 @@ At the end: walking through E1M1 in 3D, without collisions.
 - [ ] `r_data` → `src/render/Textures`
 - [ ] `r_draw` → `src/render/Draw`: columns and spans
 - [ ] `r_main` → `src/render/View`
-- [ ] `r_bsp` → `src/render/Bsp`
+- [ ] `r_bsp` → `src/render/Bsp`: the order of the subsectors is done; skipping what is out of view comes next
 - [ ] `r_segs` → `src/render/Walls`
 - [ ] `r_plane`, `r_sky` → `src/render/Planes`: floors, ceilings and sky
 - [ ] `r_things` → `src/render/Sprites`
