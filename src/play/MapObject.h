@@ -2,6 +2,7 @@
 // Copyright (C) 1993-1996 by id Software, Inc. Licensed under the GNU GPL v2 (see LICENSE).
 #pragma once
 
+#include <cstdint>
 #include <string_view>
 #include <vector>
 
@@ -30,6 +31,14 @@ struct MapObject {
     ObjectKind kind = ObjectKind::Player;
     StateId state = StateId::Null;
     int tics = State::kForever; // how long it will still be in its state
+
+    // What it takes up: a square of twice its radius
+    math::Fixed radius;
+    math::Fixed height;
+    std::uint32_t flags = 0; // it starts with the ones of its kind (play/Info.h)
+    // Between what it can be: with a foot on a step, its floor is not the one of its sector
+    math::Fixed floorZ;
+    math::Fixed ceilingZ;
 };
 
 // The direction a thing looks in. There are only 8: the degrees in between are lost.

@@ -52,9 +52,13 @@ inline std::vector<std::byte> makeTwoRooms(std::string_view emptied = "") {
     const std::string sectors = numbers({0, 128}) + name("FLOOR4_8") + name("CEIL3_5") + numbers({160, 0, 0}) +
                                 numbers({8, 72}) + name("FLAT14") + name("F_SKY1") + numbers({255, 7, 5});
 
+    // Two blocks from (-8, -8): the lists start at the positions 6 and 10, with a 0 and until a -1
+    const std::string blockMap = numbers({-8, -8, 2, 1, 6, 10, 0, 0, 1, -1, 0, 2, -1});
+
     std::vector<std::pair<std::string_view, std::string_view>> lumps = {
-        {"E1M1", ""},   {"THINGS", things},       {"LINEDEFS", lines}, {"SIDEDEFS", sides},  {"VERTEXES", vertexes},
-        {"SEGS", segs}, {"SSECTORS", subSectors}, {"NODES", nodes},    {"SECTORS", sectors},
+        {"E1M1", ""},           {"THINGS", things}, {"LINEDEFS", lines},      {"SIDEDEFS", sides},
+        {"VERTEXES", vertexes}, {"SEGS", segs},     {"SSECTORS", subSectors}, {"NODES", nodes},
+        {"SECTORS", sectors},   {"REJECT", ""},     {"BLOCKMAP", blockMap},
     };
     for (auto& [lump, contents] : lumps) {
         if (lump == emptied) {

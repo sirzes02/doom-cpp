@@ -11,6 +11,7 @@
 
 #include "math/Angle.h"
 #include "math/Fixed.h"
+#include "play/BlockMap.h"
 #include "play/Map.h"
 #include "render/Bsp.h"
 #include "wad/MapFormat.h"
@@ -144,6 +145,7 @@ Map loadMap(const wad::WadFile& wad, std::string_view name) {
     }
 
     map.bsp = render::Bsp(wad::readNodes(read(MapLump::Nodes)));
+    map.blockMap = BlockMap(read(MapLump::BlockMap), map.lines);
     map.things = wad::readThings(read(MapLump::Things));
 
     return map;

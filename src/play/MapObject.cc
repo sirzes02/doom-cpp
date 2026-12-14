@@ -89,6 +89,11 @@ MapObject spawn(ObjectKind kind, const Map& map, math::Fixed x, math::Fixed y, m
     object.z = hangs ? sector.ceilingHeight - info.height : sector.floorHeight;
     object.sector = &sector;
     object.kind = kind;
+    object.radius = info.radius;
+    object.height = info.height;
+    object.flags = info.flags;
+    object.floorZ = sector.floorHeight;
+    object.ceilingZ = sector.ceilingHeight;
     enterState(object, info.spawnState); // without its action: the map is not ready yet
 
     return object;

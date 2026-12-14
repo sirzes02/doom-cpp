@@ -9,6 +9,7 @@
 
 #include "math/Angle.h"
 #include "math/Fixed.h"
+#include "play/BlockMap.h"
 #include "render/Bsp.h"
 #include "wad/MapFormat.h"
 
@@ -50,6 +51,9 @@ struct Line {
     // ML_DONTPEGBOTTOM)
     static constexpr std::uint16_t kUpperFromTop = 8;
     static constexpr std::uint16_t kLowerFromBottom = 16;
+    // Flags that say who cannot cross it, although it has two sides (ML_BLOCKING and ML_BLOCKMONSTERS)
+    static constexpr std::uint16_t kBlocks = 1;
+    static constexpr std::uint16_t kBlocksMonsters = 2;
 
     const Vertex* start = nullptr;
     const Vertex* end = nullptr;
@@ -85,6 +89,7 @@ struct Map {
     std::vector<SubSector> subSectors;
     std::vector<wad::MapThing> things;
     render::Bsp bsp{{}};
+    BlockMap blockMap;
 
     Map() = default;
     ~Map() = default;

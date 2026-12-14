@@ -78,15 +78,14 @@ const Graphics& graphics() {
 
 // Something in the middle of a room, looking to the west
 MapObject objectAt(const Map& map, std::string_view sprite, int x, int z) {
-    const Fixed y = Fixed::fromInt(32);
-    return {.x = Fixed::fromInt(x),
-            .y = y,
-            .z = Fixed::fromInt(z),
-            .angle = kAngle180,
-            .sprite = sprite,
-            .frame = 0,
-            .isBright = false,
-            .sector = &map.sectorAt(Fixed::fromInt(x), y)};
+    MapObject object;
+    object.x = Fixed::fromInt(x);
+    object.y = Fixed::fromInt(32);
+    object.z = Fixed::fromInt(z);
+    object.angle = kAngle180;
+    object.sprite = sprite;
+    object.sector = &map.sectorAt(object.x, object.y);
+    return object;
 }
 
 Screen look(const Map& map, const std::vector<MapObject>& objects, int x = 32, Angle angle = Angle{}) {

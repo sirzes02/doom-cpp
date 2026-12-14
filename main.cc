@@ -103,23 +103,15 @@ doom::video::Screen drawPatch(const doom::wad::WadFile& wad, std::string_view na
 }
 
 // What is seen from a place of the map, with the eyes at the height of the player's (VIEWHEIGHT)
-doom::video::Screen drawView(const doom::play::Level& level, const doom::render::Graphics& graphics,
-                             doom::render::View& view, const doom::app::FreeWalk& walk) {
+doom::video::Screen drawView(doom::play::Level& level, const doom::render::Graphics& graphics,
+                             doom::render::View& view) {
     constexpr auto kEyes = doom::math::Fixed::fromInt(41);
-    const auto floor = level.map.sectorAt(walk.x(), walk.y()).floorHeight;
-    view.setCamera({.x = walk.x(), .y = walk.y(), .z = floor + kEyes, .angle = walk.angle()});
+    const doom::play::MapObject& player = level.player();
+    view.setCamera({.x = player.x, .y = player.y, .z = player.z + kEyes, .angle = player.angle});
     doom::video::Screen screen;
     doom::render::Walls(view, graphics, screen).draw(level.map, level.objects);
 
     return screen;
-}
-
-doom::app::FreeWalk walkFromStart(const doom::play::Map& map) {
-    using doom::math::Fixed;
-
-    const auto& start = findStart(map);
-
-    return {Fixed::fromInt(start.x), Fixed::fromInt(start.y), doom::play::angleOf(start)};
 }
 
 // The title screen and, after Enter, a walk through the first map. Until Escape or the window is closed
@@ -134,7 +126,6 @@ void run(const doom::wad::WadFile& wad, const doom::video::Palette& palette) {
     window.setPalette(palette);
 
     doom::app::Keyboard keyboard;
-    doom::app::FreeWalk walk = walkFromStart(level.map);
     doom::render::View view;
     doom::app::TicCounter tics;
     const auto start = std::chrono::steady_clock::now();
@@ -158,13 +149,13 @@ void run(const doom::wad::WadFile& wad, const doom::video::Palette& palette) {
 
         for (int left = tics.advanceTo(std::chrono::duration_cast<std::chrono::microseconds>(time)); left > 0; --left) {
             if (!onTitle) {
-                walk.update(keyboard);
+                doom::app::walk(level, keyboard);
                 graphics.update(level.tic);
                 level.update();
             }
         }
 
-        window.show(onTitle ? title : drawView(level, graphics, view, walk));
+        window.show(onTitle ? title : drawView(level, graphics, view));
     }
 }
 

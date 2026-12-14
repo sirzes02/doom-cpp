@@ -23,6 +23,9 @@ struct Level {
     // Puts in the map its things and its special sectors (P_SetupLevel).
     explicit Level(Map loaded);
 
+    // The thing that the player moves. Throws std::runtime_error if the map does not have it.
+    MapObject& player();
+
     // One tic (P_Ticker).
     void update();
 };
