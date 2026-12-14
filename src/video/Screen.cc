@@ -57,6 +57,12 @@ void Screen::drawPatch(int x, int y, std::span<const std::byte> patch) {
     }
 }
 
+void Screen::fillColumn(int x, int top, int bottom, std::uint8_t color) {
+    for (int y = top; y <= bottom; ++y) {
+        pixels_[pixelIndex(x, y)] = color;
+    }
+}
+
 // A column is a list of posts, the runs of pixels that are not transparent: the row where it starts, how many pixels
 // it has, an unused byte, the pixels and another unused byte.
 void Screen::drawColumn(int x, int y, std::span<const std::byte> patch, std::size_t offset) {

@@ -13,15 +13,19 @@
 
 #include "app/Arguments.h"
 #include "app/Event.h"
-#include "app/ImpWalk.h"
+#include "app/FreeWalk.h"
 #include "app/Keyboard.h"
 #include "app/MapSvg.h"
 #include "app/ScreenPpm.h"
 #include "app/TicCounter.h"
 #include "app/Version.h"
+#include "math/Angle.h"
 #include "math/Fixed.h"
 #include "platform/Window.h"
+#include "play/Map.h"
 #include "play/MapLoader.h"
+#include "render/View.h"
+#include "render/Walls.h"
 #include "video/Palette.h"
 #include "video/Screen.h"
 #include "wad/MapFormat.h"
@@ -47,24 +51,31 @@ void writeFile(const std::string& name, std::string_view contents) {
     std::cout << path << "\n";
 }
 
+// Where the first player starts
+const doom::wad::MapThing& findStart(const doom::play::Map& map) {
+    using doom::wad::MapThing;
+
+    const auto start = std::ranges::find(map.things, MapThing::kPlayer1Start, &MapThing::type);
+
+    if (start == map.things.end()) {
+        throw std::runtime_error("the map has no place for the player");
+    }
+
+    return *start;
+}
+
 // Draws a map with its subsectors colored from the nearest to the farthest, seen from where the player starts
 void drawMap(const doom::wad::WadFile& wad, std::string_view name) {
     using doom::math::Fixed;
     using doom::wad::MapLump;
-    using doom::wad::MapThing;
 
     const auto map = doom::play::loadMap(wad, name);
-    const auto player = std::ranges::find(map.things, MapThing::kPlayer1Start, &MapThing::type);
-
-    if (player == map.things.end()) {
-        throw std::runtime_error("the map has no place for the player");
-    }
-
-    const Fixed x = Fixed::fromInt(player->x);
-    const Fixed y = Fixed::fromInt(player->y);
+    const auto& player = findStart(map);
+    const Fixed x = Fixed::fromInt(player.x);
+    const Fixed y = Fixed::fromInt(player.y);
     const auto& sector = map.sectorAt(x, y);
     std::cout << std::format("{} sectors. The player starts at ({}, {}): floor {} at {}, ceiling {} at {}, light {}\n",
-                             map.sectors.size(), player->x, player->y, sector.floorPicture, sector.floorHeight.toInt(),
+                             map.sectors.size(), player.x, player.y, sector.floorPicture, sector.floorHeight.toInt(),
                              sector.ceilingPicture, sector.ceilingHeight.toInt(), sector.lightLevel);
 
     const auto read = [&](MapLump lump) { return doom::wad::findMapLump(wad, name, lump); };
@@ -97,17 +108,39 @@ doom::video::Screen drawPatch(const doom::wad::WadFile& wad, std::string_view na
     return screen;
 }
 
-// The title screen and, after Enter, an imp to walk with. Until Escape or the window is closed
+// What is seen from a place of the map, with the eyes at the height of the player's (VIEWHEIGHT)
+doom::video::Screen drawView(const doom::play::Map& map, doom::render::View& view, const doom::app::FreeWalk& walk) {
+    constexpr auto kEyes = doom::math::Fixed::fromInt(41);
+    const auto floor = map.sectorAt(walk.x(), walk.y()).floorHeight;
+    view.setCamera({.x = walk.x(), .y = walk.y(), .z = floor + kEyes, .angle = walk.angle()});
+    doom::video::Screen screen;
+    doom::render::Walls(view, screen).draw(map);
+
+    return screen;
+}
+
+doom::app::FreeWalk walkFromStart(const doom::play::Map& map) {
+    using doom::math::Fixed;
+
+    const auto& start = findStart(map);
+    // Things only look in 8 directions
+    const auto angle = doom::math::Angle::fromRaw(doom::math::kAngle45.raw() * static_cast<unsigned>(start.angle / 45));
+
+    return {Fixed::fromInt(start.x), Fixed::fromInt(start.y), angle};
+}
+
+// The title screen and, after Enter, a walk through the first map. Until Escape or the window is closed
 void run(const doom::wad::WadFile& wad, const doom::video::Palette& palette) {
     using doom::app::EventType;
     const auto title = drawPatch(wad, "TITLEPIC");
-    const auto background = drawPatch(wad, "WIMAP0");
+    const auto map = doom::play::loadMap(wad, "E1M1");
 
     doom::platform::Window window("DOOM");
     window.setPalette(palette);
 
     doom::app::Keyboard keyboard;
-    doom::app::ImpWalk imp;
+    doom::app::FreeWalk walk = walkFromStart(map);
+    doom::render::View view;
     doom::app::TicCounter tics;
     const auto start = std::chrono::steady_clock::now();
     bool onTitle = true;
@@ -130,17 +163,11 @@ void run(const doom::wad::WadFile& wad, const doom::video::Palette& palette) {
 
         for (int left = tics.advanceTo(std::chrono::duration_cast<std::chrono::microseconds>(time)); left > 0; --left) {
             if (!onTitle) {
-                imp.update(keyboard);
+                walk.update(keyboard);
             }
         }
 
-        auto screen = onTitle ? title : background;
-
-        if (!onTitle) {
-            screen.drawPatch(imp.x(), imp.y(), findLump(wad, imp.sprite()));
-        }
-
-        window.show(screen);
+        window.show(onTitle ? title : drawView(map, view, walk));
     }
 }
 

@@ -48,4 +48,10 @@ Angle slopeToAngle(Fixed rise, Fixed run) {
     return Angle::fromRaw(kSlopeToAngle[slopeDiv(num, den)]);
 }
 
+Angle arcTangent(Fixed slope) {
+    // DBITS: from the 65536 steps of Fixed to the 2048 of the table
+    constexpr int kShift = 5;
+    return Angle::fromRaw(kSlopeToAngle[static_cast<std::uint32_t>(slope.raw()) >> kShift]);
+}
+
 } // namespace doom::math

@@ -18,4 +18,8 @@ Fixed tangent(Angle angle);
 // Needs 0 <= rise <= run; the caller turns the other directions into this one.
 Angle slopeToAngle(Fixed rise, Fixed run);
 
+// The same table for a slope that is already divided, from 0 to 1. R_PointToDist reads it like this, and the two ways
+// of dividing do not always round the same.
+Angle arcTangent(Fixed slope);
+
 } // namespace doom::math
