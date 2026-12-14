@@ -1,4 +1,4 @@
-// Ported from linuxdoom-1.10/p_mobj.c and p_map.c
+// Ported from linuxdoom-1.10/p_mobj.c
 // Copyright (C) 1993-1996 by id Software, Inc. Licensed under the GNU GPL v2 (see LICENSE).
 #include "play/Momentum.h"
 
@@ -11,6 +11,7 @@
 #include "play/MapObject.h"
 #include "play/Movement.h"
 #include "play/Player.h"
+#include "play/Slide.h"
 
 namespace doom::play {
 
@@ -27,14 +28,6 @@ bool isBetween(Fixed value, Fixed limit) {
 
 bool isWalking(const Player* player) {
     return player != nullptr && (player->command.forward != 0 || player->command.side != 0);
-}
-
-// The last thing that P_SlideMove tries: only to the north or the south, and if not, only to the east or the west. The
-// rest of it, which follows the wall, will come with the lines that are crossed by a trace
-void slide(Map& map, MapObject& object) {
-    if (!tryMove(map, object, object.x, object.y + object.momentumY)) {
-        tryMove(map, object, object.x + object.momentumX, object.y);
-    }
 }
 
 // The last part of P_XYMovement

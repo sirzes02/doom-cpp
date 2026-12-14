@@ -16,18 +16,8 @@ namespace doom::render {
 
 using math::Angle;
 using math::Fixed;
-using math::kAngle180;
-using math::kAngle270;
 using math::kAngle45;
 using math::kAngle90;
-
-namespace {
-
-Fixed absolute(Fixed value) {
-    return value < Fixed{} ? -value : value;
-}
-
-} // namespace
 
 // R_InitTextureMapping
 View::View() {
@@ -67,33 +57,7 @@ View::View() {
 
 // The table only has the angles from 0 to 45 degrees, so each of the 8 slices of the turn becomes that one
 Angle View::angleTo(Fixed x, Fixed y) const {
-    const Fixed dx = x - camera_.x;
-    const Fixed dy = y - camera_.y;
-    const Fixed width = absolute(dx);
-    const Fixed height = absolute(dy);
-    constexpr Angle kOne = Angle::fromRaw(1);
-
-    if (dx == Fixed{} && dy == Fixed{}) {
-        return {};
-    }
-
-    if (width > height) {
-        const Angle angle = math::slopeToAngle(height, width);
-
-        if (dx >= Fixed{}) {
-            return dy >= Fixed{} ? angle : -angle;
-        }
-
-        return dy >= Fixed{} ? kAngle180 - kOne - angle : kAngle180 + angle;
-    }
-
-    const Angle angle = math::slopeToAngle(width, height);
-
-    if (dy >= Fixed{}) {
-        return dx >= Fixed{} ? kAngle90 - kOne - angle : kAngle90 + angle;
-    }
-
-    return dx >= Fixed{} ? kAngle270 + angle : kAngle270 - kOne - angle;
+    return math::directionOf(x - camera_.x, y - camera_.y);
 }
 
 // With the angle of the point, its longest side and a sine give the distance without a square root

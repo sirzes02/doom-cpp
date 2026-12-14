@@ -48,6 +48,35 @@ Angle slopeToAngle(Fixed rise, Fixed run) {
     return Angle::fromRaw(kSlopeToAngle[slopeDiv(num, den)]);
 }
 
+// The table only has the angles from 0 to 45 degrees, so each of the 8 slices of the turn becomes that one
+Angle directionOf(Fixed x, Fixed y) {
+    const Fixed width = absolute(x);
+    const Fixed height = absolute(y);
+    constexpr Angle kOne = Angle::fromRaw(1);
+
+    if (x == Fixed{} && y == Fixed{}) {
+        return {};
+    }
+
+    if (width > height) {
+        const Angle angle = slopeToAngle(height, width);
+
+        if (x >= Fixed{}) {
+            return y >= Fixed{} ? angle : -angle;
+        }
+
+        return y >= Fixed{} ? kAngle180 - kOne - angle : kAngle180 + angle;
+    }
+
+    const Angle angle = slopeToAngle(width, height);
+
+    if (y >= Fixed{}) {
+        return x >= Fixed{} ? kAngle90 - kOne - angle : kAngle90 + angle;
+    }
+
+    return x >= Fixed{} ? kAngle270 + angle : kAngle270 - kOne - angle;
+}
+
 Angle arcTangent(Fixed slope) {
     // DBITS: from the 65536 steps of Fixed to the 2048 of the table
     constexpr int kShift = 5;

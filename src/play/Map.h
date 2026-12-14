@@ -57,6 +57,8 @@ struct Line {
     // Flags that say who cannot cross it, although it has two sides (ML_BLOCKING and ML_BLOCKMONSTERS)
     static constexpr std::uint16_t kBlocks = 1;
     static constexpr std::uint16_t kBlocksMonsters = 2;
+    // It is not a wall, but the border between two sectors (ML_TWOSIDED)
+    static constexpr std::uint16_t kTwoSided = 4;
 
     const Vertex* start = nullptr;
     const Vertex* end = nullptr;

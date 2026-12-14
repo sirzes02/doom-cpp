@@ -18,6 +18,9 @@ Fixed tangent(Angle angle);
 // Needs 0 <= rise <= run; the caller turns the other directions into this one.
 Angle slopeToAngle(Fixed rise, Fixed run);
 
+// The direction of the point (x, y) from (0, 0), in the whole turn (R_PointToAngle). For (0, 0) it is 0.
+Angle directionOf(Fixed x, Fixed y);
+
 // The same table for a slope that is already divided, from 0 to 1. R_PointToDist reads it like this, and the two ways
 // of dividing do not always round the same.
 Angle arcTangent(Fixed slope);

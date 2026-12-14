@@ -37,6 +37,11 @@ private:
     std::int32_t raw_ = 0;
 };
 
+// Without its sign
+constexpr Fixed absolute(Fixed value) {
+    return value < Fixed{} ? -value : value;
+}
+
 // FixedMul
 Fixed operator*(Fixed a, Fixed b);
 

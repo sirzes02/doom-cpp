@@ -18,10 +18,6 @@ using math::Fixed;
 
 namespace {
 
-Fixed absolute(Fixed value) {
-    return value < Fixed{} ? -value : value;
-}
-
 bool hasAny(const MapObject& object, std::uint32_t flags) {
     return (object.flags & flags) != 0;
 }

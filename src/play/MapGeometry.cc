@@ -46,6 +46,12 @@ bool crosses(const Line& line, const Box& box) {
                     : isBehind(line, box.right, box.top) != isBehind(line, box.left, box.bottom);
 }
 
+Fixed approximateDistance(Fixed x, Fixed y) {
+    const auto [shortest, longest] = std::minmax({absolute(x), absolute(y)});
+
+    return longest + shortest - Fixed::fromRaw(shortest.raw() >> 1);
+}
+
 Opening openingOf(const Line& line) {
     const Sector& front = *line.front->sector;
     const Sector& back = *line.back->sector;

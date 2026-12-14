@@ -24,10 +24,6 @@ namespace {
 // The sky of the first episode. The others will come with the rest of the maps
 constexpr std::string_view kSkyTexture = "SKY1";
 
-Fixed absolute(Fixed value) {
-    return value < Fixed{} ? -value : value;
-}
-
 // How far a floor is seen at a row, for each unit it is under the eyes (yslope). It is measured at the middle of the
 // pixel, so it is never infinite
 Fixed rowSlope(int y) {

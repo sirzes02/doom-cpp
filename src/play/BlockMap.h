@@ -19,6 +19,8 @@ struct Line;
 // what something hits, it is enough to look at the blocks it is in, and not at the hundreds of lines of the map.
 class BlockMap {
 public:
+    static constexpr int kBlockBits = 7; // 2^7 is 128 units
+
     BlockMap() = default;
 
     // Throws std::out_of_range if the lump is damaged or has a line that does not exist (P_LoadBlockMap).
@@ -27,6 +29,10 @@ public:
     // The block where a point is. It can be out of the map, also with a negative number.
     int columnOf(math::Fixed x) const { return (x - originX_).raw() >> kBlockShift; }
     int rowOf(math::Fixed y) const { return (y - originY_).raw() >> kBlockShift; }
+
+    // The corner at the south west, where the first block starts.
+    math::Fixed originX() const { return originX_; }
+    math::Fixed originY() const { return originY_; }
 
     // The lines of a block, or none if it is out of the map. A long line is in several blocks (P_BlockLinesIterator).
     std::span<Line* const> linesAt(int column, int row) const;
@@ -47,7 +53,7 @@ private:
     // The position of a block in `blocks_`, or nothing if it is out of the map.
     std::optional<std::size_t> indexOf(int column, int row) const;
 
-    static constexpr int kBlockShift = math::Fixed::kFractionBits + 7; // 2^7 is 128 units
+    static constexpr int kBlockShift = math::Fixed::kFractionBits + kBlockBits;
 
     math::Fixed originX_; // the corner at the south west
     math::Fixed originY_;

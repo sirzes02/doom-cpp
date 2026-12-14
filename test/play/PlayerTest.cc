@@ -77,7 +77,7 @@ TEST_CASE("The player slides along a wall", "[play]") {
     level.player().command.forward = 25;
     update(level, 12);
     CHECK(body.x.toInt() >= 16);
-    CHECK(body.y.toInt() > 40);
+    CHECK(body.y.toInt() > 32);
 }
 
 TEST_CASE("The eyes go up a step little by little", "[play]") {

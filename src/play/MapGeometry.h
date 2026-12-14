@@ -27,6 +27,9 @@ bool isBehind(const Line& line, math::Fixed x, math::Fixed y);
 // If a line goes through a box. To share an edge is not enough (P_BoxOnLineSide and the start of PIT_CheckLine).
 bool crosses(const Line& line, const Box& box);
 
+// How far (x, y) is from (0, 0), more or less: up to a 12 % too far, but without a square root (P_AproxDistance).
+math::Fixed approximateDistance(math::Fixed x, math::Fixed y);
+
 // The hole that a line with two sides leaves (P_LineOpening).
 struct Opening {
     math::Fixed bottom; // the highest floor
