@@ -77,7 +77,7 @@ const Graphics& graphics() {
 }
 
 // Something in the middle of a room, looking to the west
-MapObject objectAt(const Map& map, std::string_view sprite, int x, int z) {
+MapObject objectAt(Map& map, std::string_view sprite, int x, int z) {
     MapObject object;
     object.x = Fixed::fromInt(x);
     object.y = Fixed::fromInt(32);
@@ -88,11 +88,21 @@ MapObject objectAt(const Map& map, std::string_view sprite, int x, int z) {
     return object;
 }
 
-Screen look(const Map& map, const std::vector<MapObject>& objects, int x = 32, Angle angle = Angle{}) {
+Screen look(Map& map, std::vector<MapObject> objects, int x = 32, Angle angle = Angle{}) {
     doom::render::View view;
     view.setCamera({.x = Fixed::fromInt(x), .y = Fixed::fromInt(32), .z = Fixed::fromInt(40), .angle = angle});
+
+    for (MapObject& object : objects) {
+        object.sector->objects.push_back(&object);
+    }
+
     Screen screen;
-    doom::render::Walls(view, graphics(), screen).draw(map, objects);
+    doom::render::Walls(view, graphics(), screen).draw(map);
+
+    for (auto& sector : map.sectors) {
+        sector.objects.clear();
+    }
+
     return screen;
 }
 
@@ -103,7 +113,7 @@ int pixelAt(const Screen& screen, int x, int y) {
 } // namespace
 
 TEST_CASE("Sprites draws a thing with the size of its distance", "[render]") {
-    const Map map = twoRooms();
+    Map map = twoRooms();
     // At 64 units, 2.5 pixels each: 40 columns. From 32 under the eyes, 80 pixels, to the height of the eyes
     const Screen screen = look(map, {objectAt(map, "TROO", 96, 8)});
     CHECK(pixelAt(screen, 139, 150) != 100);
@@ -122,7 +132,7 @@ TEST_CASE("Sprites draws a thing with the size of its distance", "[render]") {
 }
 
 TEST_CASE("Sprites draws the side that is seen", "[render]") {
-    const Map map = twoRooms();
+    Map map = twoRooms();
     MapObject imp = objectAt(map, "TROO", 96, 8);
     imp.angle = kAngle180 - kAngle45;
     const Screen right = look(map, {imp});
@@ -137,7 +147,7 @@ TEST_CASE("Sprites draws the side that is seen", "[render]") {
 }
 
 TEST_CASE("Sprites draws the nearest thing over the others", "[render]") {
-    const Map map = twoRooms();
+    Map map = twoRooms();
     const MapObject far = objectAt(map, "TROO", 112, 8);
     const MapObject near = objectAt(map, "BAR1", 96, 8);
     CHECK(pixelAt(look(map, {far, near}), 150, 150) == 110);
@@ -198,7 +208,7 @@ TEST_CASE("Sprites have the light of their sector, unless they shine", "[render]
 }
 
 TEST_CASE("Sprites only has the things of the sectors that may be seen", "[render]") {
-    const Map map = twoRooms();
+    Map map = twoRooms();
     // Looking to the north from the first room, the second one is at the right. Something at its edge could be seen
     MapObject barrel = objectAt(map, "BAR1", 65, 8);
     barrel.y = Fixed::fromInt(60);

@@ -26,7 +26,7 @@ struct MapObject {
     std::string_view sprite;
     int frame = 0;
     bool isBright = false;
-    const Sector* sector = nullptr;
+    Sector* sector = nullptr;
 
     ObjectKind kind = ObjectKind::Player;
     StateId state = StateId::Null;
@@ -55,7 +55,14 @@ std::vector<MapObject> spawnObjects(const Map& map, math::Random& random);
 // (P_SetMobjState).
 bool setState(MapObject& object, StateId id);
 
-// Moves all the things one tic (P_MobjThinker). For now, they only go through their states.
-void update(std::vector<MapObject>& objects);
+// One tic of a thing. False if it has to disappear (P_MobjThinker). For now, it only goes through its states.
+bool update(MapObject& object);
+
+// Tells the sector and the block where a thing is that they have it, so that it can be seen and hit
+// (P_SetThingPosition). It has to be at the same address until it is taken out.
+void putInMap(Map& map, MapObject& object);
+
+// The opposite. Before a thing moves, it has to be taken out of where it was (P_UnsetThingPosition).
+void takeFromMap(Map& map, MapObject& object);
 
 } // namespace doom::play

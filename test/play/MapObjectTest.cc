@@ -96,7 +96,7 @@ TEST_CASE("update goes through the states", "[play]") {
     };
     const auto updateTimes = [&](int times) {
         for (int i = 0; i < times; ++i) {
-            doom::play::update(objects);
+            std::erase_if(objects, [](MapObject& object) { return !doom::play::update(object); });
         }
     };
 
@@ -122,4 +122,24 @@ TEST_CASE("setState goes on while the states last nothing", "[play]") {
     CHECK_FALSE(doom::play::setState(object, StateId::Lightdone));
     CHECK(doom::play::setState(object, StateId::PossStnd));
     CHECK(object.sprite == "POSS");
+}
+
+TEST_CASE("putInMap tells the sector and the block that they have a thing", "[play]") {
+    Map map = twoRooms();
+    Random random;
+    MapObject imp = doom::play::spawn(ObjectKind::Troop, map, Fixed::fromInt(96), Fixed::fromInt(32), random);
+    MapObject smoke = doom::play::spawn(ObjectKind::Puff, map, Fixed::fromInt(96), Fixed::fromInt(32), random);
+
+    doom::play::putInMap(map, imp);
+    doom::play::putInMap(map, smoke);
+    CHECK(map.sectors[0].objects.empty());
+    CHECK(map.sectors[1].objects == std::vector<MapObject*>{&imp, &smoke});
+    REQUIRE(map.blockMap.objectsAt(0, 0).size() == 1); // nothing hits the smoke
+    CHECK(map.blockMap.objectsAt(0, 0)[0] == &imp);
+    CHECK(map.blockMap.objectsAt(1, 0).empty());
+    CHECK(map.blockMap.objectsAt(2, 0).empty());
+
+    doom::play::takeFromMap(map, imp);
+    CHECK(map.sectors[1].objects == std::vector<MapObject*>{&smoke});
+    CHECK(map.blockMap.objectsAt(0, 0).empty());
 }

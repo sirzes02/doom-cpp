@@ -16,12 +16,11 @@ struct Spot {
     math::Fixed lowFloor; // the lowest floor, to know if there is a drop
 };
 
-// What there would be if a thing was at (x, y), without moving it. For now, only the walls stop it, not the other
-// things (P_CheckPosition).
+// What there would be if a thing was at (x, y), without moving it (P_CheckPosition).
 Spot checkSpot(const Map& map, const MapObject& object, math::Fixed x, math::Fixed y);
 
 // Moves a thing if it fits there, and it does not have to go up or down too much. If not, it stays where it was and
 // the result is false (P_TryMove).
-bool tryMove(const Map& map, MapObject& object, math::Fixed x, math::Fixed y);
+bool tryMove(Map& map, MapObject& object, math::Fixed x, math::Fixed y);
 
 } // namespace doom::play

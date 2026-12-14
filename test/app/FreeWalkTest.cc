@@ -1,8 +1,6 @@
 #include "app/FreeWalk.h"
 
 #include <initializer_list>
-#include <stdexcept>
-#include <utility>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -11,7 +9,6 @@
 #include "math/Angle.h"
 #include "math/Fixed.h"
 #include "play/Level.h"
-#include "play/Map.h"
 #include "play/MapLoader.h"
 #include "support/MakeMap.h"
 #include "wad/WadFile.h"
@@ -70,11 +67,4 @@ TEST_CASE("walk slides along a wall and goes up the steps", "[app]") {
     level.player().angle = Angle{};
     walkWith(level, {doom::app::kKeyUpArrow}, 8);
     CHECK(level.player().z == Fixed::fromInt(8));
-}
-
-TEST_CASE("Level needs a player to move it", "[play]") {
-    auto map = doom::play::loadMap(doom::wad::WadFile(doom::testsupport::makeTwoRooms()), "E1M1");
-    map.things.clear();
-    Level level(std::move(map));
-    CHECK_THROWS_AS(level.player(), std::runtime_error);
 }

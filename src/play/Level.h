@@ -14,20 +14,25 @@ namespace doom::play {
 // A map that is being played, with all that lives in it. In the original these are global variables.
 struct Level {
     Map map;
-    math::Random random; // the numbers of the simulation (P_Random)
-    std::vector<MapObject> objects;
-    Thinkers thinkers;
+    math::Random random;               // the numbers of the simulation (P_Random)
+    Thinkers thinkers;                 // the things are also here
     std::vector<Side*> scrollingSides; // their textures move all the time (linespeciallist)
     int tic = 0;                       // how many have passed (leveltime)
 
     // Puts in the map its things and its special sectors (P_SetupLevel).
     explicit Level(Map loaded);
 
+    // Puts a thing in the map. From now on it thinks, and it can be seen and hit.
+    MapObject& add(const MapObject& object);
+
     // The thing that the player moves. Throws std::runtime_error if the map does not have it.
     MapObject& player();
 
     // One tic (P_Ticker).
     void update();
+
+private:
+    MapObject* player_ = nullptr;
 };
 
 } // namespace doom::play

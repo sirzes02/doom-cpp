@@ -27,7 +27,7 @@ public:
         : view_(&view), graphics_(&graphics), screen_(&screen), planes_(view, graphics, screen),
           wallPieces_(graphics, screen), sprites_(view, graphics, screen) {}
 
-    void draw(const play::Map& map, std::span<const play::MapObject> objects = {});
+    void draw(const play::Map& map);
 
 private:
     // If some column between the edges of a box is not covered yet (R_CheckBBox).

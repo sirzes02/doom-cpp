@@ -2,7 +2,7 @@
 // Copyright (C) 1993-1996 by id Software, Inc. Licensed under the GNU GPL v2 (see LICENSE).
 #include "play/Level.h"
 
-#include <algorithm>
+#include <memory>
 #include <stdexcept>
 #include <utility>
 
@@ -10,26 +10,63 @@
 #include "play/Map.h"
 #include "play/MapObject.h"
 #include "play/Specials.h"
+#include "play/Thinker.h"
 
 namespace doom::play {
 
-Level::Level(Map loaded) : map(std::move(loaded)), objects(spawnObjects(map, random)) {
+namespace {
+
+// A thing is also a thinker. It is in one, instead of being one, so that it can still be copied
+class ObjectThinker : public Thinker {
+public:
+    explicit ObjectThinker(const MapObject& object) : object_(object) {}
+
+    MapObject& object() { return object_; }
+
+    void think(Level& level) override {
+        // P_RemoveMobj
+        if (!play::update(object_)) {
+            takeFromMap(level.map, object_);
+            remove();
+        }
+    }
+
+private:
+    MapObject object_;
+};
+
+} // namespace
+
+Level::Level(Map loaded) : map(std::move(loaded)) {
+    for (const MapObject& object : spawnObjects(map, random)) {
+        add(object);
+    }
+
     spawnSpecials(*this);
 }
 
-MapObject& Level::player() {
-    const auto found = std::ranges::find(objects, ObjectKind::Player, &MapObject::kind);
+MapObject& Level::add(const MapObject& object) {
+    auto thinker = std::make_unique<ObjectThinker>(object);
+    MapObject& added = thinker->object();
+    thinkers.add(std::move(thinker));
+    putInMap(map, added);
 
-    if (found == objects.end()) {
+    if (added.kind == ObjectKind::Player) {
+        player_ = &added;
+    }
+
+    return added;
+}
+
+MapObject& Level::player() {
+    if (player_ == nullptr) {
         throw std::runtime_error("the map has no place for the player");
     }
 
-    return *found;
+    return *player_;
 }
 
 void Level::update() {
-    // In the original the things are thinkers too, the first ones of the list. They will be when they can move
-    play::update(objects);
     thinkers.run(*this);
     updateSpecials(*this);
     ++tic;

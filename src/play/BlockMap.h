@@ -3,12 +3,15 @@
 #pragma once
 
 #include <cstddef>
+#include <optional>
 #include <span>
 #include <vector>
 
 #include "math/Fixed.h"
 
 namespace doom::play {
+
+struct MapObject;
 
 struct Line;
 
@@ -28,14 +31,29 @@ public:
     // The lines of a block, or none if it is out of the map. A long line is in several blocks (P_BlockLinesIterator).
     std::span<Line* const> linesAt(int column, int row) const;
 
+    // The things whose center is in a block, in the order they came into it (P_BlockThingsIterator).
+    std::span<MapObject* const> objectsAt(int column, int row) const;
+
+    // Puts a thing in the block where it is, and takes it out. Out of the map, there is no block.
+    void add(MapObject& object);
+    void remove(MapObject& object);
+
 private:
+    struct Block {
+        std::vector<Line*> lines;
+        std::vector<MapObject*> objects;
+    };
+
+    // The position of a block in `blocks_`, or nothing if it is out of the map.
+    std::optional<std::size_t> indexOf(int column, int row) const;
+
     static constexpr int kBlockShift = math::Fixed::kFractionBits + 7; // 2^7 is 128 units
 
     math::Fixed originX_; // the corner at the south west
     math::Fixed originY_;
     int columns_ = 0;
     int rows_ = 0;
-    std::vector<std::vector<Line*>> blocks_; // row after row
+    std::vector<Block> blocks_; // row after row
 };
 
 } // namespace doom::play

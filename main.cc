@@ -109,7 +109,7 @@ doom::video::Screen drawView(doom::play::Level& level, const doom::render::Graph
     const doom::play::MapObject& player = level.player();
     view.setCamera({.x = player.x, .y = player.y, .z = player.z + kEyes, .angle = player.angle});
     doom::video::Screen screen;
-    doom::render::Walls(view, graphics, screen).draw(level.map, level.objects);
+    doom::render::Walls(view, graphics, screen).draw(level.map);
 
     return screen;
 }

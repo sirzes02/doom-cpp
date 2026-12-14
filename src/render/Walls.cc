@@ -237,7 +237,7 @@ int textureColumn(Angle direction, Fixed distance, Fixed offset) {
 
 } // namespace
 
-void Walls::draw(const play::Map& map, std::span<const play::MapObject> objects) {
+void Walls::draw(const play::Map& map) {
     clipper_ = ColumnClipper{};
     open_.fill(RowRange{});
     planes_.clear();
@@ -255,12 +255,12 @@ void Walls::draw(const play::Map& map, std::span<const play::MapObject> objects)
 
         // R_AddSprites. The last thing that came into the sector goes first
         const auto sectorNumber = static_cast<std::size_t>(&sector - map.sectors.data());
+
         if (!isSectorSeen[sectorNumber]) {
             isSectorSeen[sectorNumber] = true;
-            for (const play::MapObject& object : objects | std::views::reverse) {
-                if (object.sector == &sector) {
-                    sprites_.add(object);
-                }
+
+            for (const play::MapObject* object : sector.objects | std::views::reverse) {
+                sprites_.add(*object);
             }
         }
 

@@ -25,6 +25,8 @@ struct Vertex {
 
 struct Line;
 
+struct MapObject;
+
 // Its heights change during the game: doors are ceilings that go up.
 struct Sector {
     math::Fixed floorHeight;
@@ -34,7 +36,8 @@ struct Sector {
     int lightLevel = 0;
     int special = 0;
     int tag = 0;
-    std::vector<Line*> lines; // the ones that have it at one side or at both
+    std::vector<Line*> lines;        // the ones that have it at one side or at both
+    std::vector<MapObject*> objects; // the things that are in it, in the order they came (thinglist)
 };
 
 struct Side {
@@ -100,7 +103,7 @@ struct Map {
     Map& operator=(Map&&) = default;
 
     // The sector where a point is.
-    const Sector& sectorAt(math::Fixed x, math::Fixed y) const { return *subSectors.at(bsp.subSectorAt(x, y)).sector; }
+    Sector& sectorAt(math::Fixed x, math::Fixed y) const { return *subSectors.at(bsp.subSectorAt(x, y)).sector; }
 };
 
 } // namespace doom::play

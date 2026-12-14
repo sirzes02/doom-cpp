@@ -18,6 +18,10 @@ using math::Fixed;
 
 namespace {
 
+Fixed absolute(Fixed value) {
+    return value < Fixed{} ? -value : value;
+}
+
 bool hasAny(const MapObject& object, std::uint32_t flags) {
     return (object.flags & flags) != 0;
 }
@@ -54,6 +58,28 @@ bool addLine(Spot& spot, const Line& line, const MapObject& object, const Box& b
     return true;
 }
 
+// If two things cannot be in the same place. Their height does not matter: nothing can go over another
+// (PIT_CheckThing). What is shot and what can be taken will come with the weapons and the items
+bool collides(const MapObject& object, const MapObject& other, Fixed x, Fixed y) {
+    const Fixed distance = object.radius + other.radius;
+
+    return hasAny(other, flags::kSolid) && &other != &object && absolute(other.x - x) < distance &&
+           absolute(other.y - y) < distance;
+}
+
+// If all the blocks that a box touches pass a check. It stops at the first one that does not
+template <typename Check> bool allBlocks(const BlockMap& blocks, const Box& box, Check check) {
+    for (int column = blocks.columnOf(box.left); column <= blocks.columnOf(box.right); ++column) {
+        for (int row = blocks.rowOf(box.bottom); row <= blocks.rowOf(box.top); ++row) {
+            if (!check(column, row)) {
+                return false;
+            }
+        }
+    }
+
+    return true;
+}
+
 } // namespace
 
 Spot checkSpot(const Map& map, const MapObject& object, Fixed x, Fixed y) {
@@ -65,27 +91,31 @@ Spot checkSpot(const Map& map, const MapObject& object, Fixed x, Fixed y) {
         return spot;
     }
 
-    const Box box = Box::around(x, y, object.radius);
+    // A thing is only in the block of its center, but it can go out of it. So the blocks around are also looked at, as
+    // far as a radius of 32. Some monsters are wider, and then they may not stop what is near them, like in the
+    // original
+    constexpr Fixed kLargestRadius = Fixed::fromInt(32); // MAXRADIUS
     const BlockMap& blocks = map.blockMap;
+    const Box box = Box::around(x, y, object.radius);
+    const Box wideBox = Box::around(x, y, object.radius + kLargestRadius);
 
+    const auto hasNoObject = [&](int column, int row) {
+        return std::ranges::none_of(blocks.objectsAt(column, row),
+                                    [&](const MapObject* other) { return collides(object, *other, x, y); });
+    };
     // A line that is in several blocks is looked at again. The original marks it to avoid it (validcount), but the
     // result is the same
-    for (int column = blocks.columnOf(box.left); column <= blocks.columnOf(box.right); ++column) {
-        for (int row = blocks.rowOf(box.bottom); row <= blocks.rowOf(box.top); ++row) {
-            for (const Line* line : blocks.linesAt(column, row)) {
-                if (!addLine(spot, *line, object, box)) {
-                    spot.isFree = false;
+    const auto addLines = [&](int column, int row) {
+        return std::ranges::all_of(blocks.linesAt(column, row),
+                                   [&](const Line* line) { return addLine(spot, *line, object, box); });
+    };
 
-                    return spot;
-                }
-            }
-        }
-    }
+    spot.isFree = allBlocks(blocks, wideBox, hasNoObject) && allBlocks(blocks, box, addLines);
 
     return spot;
 }
 
-bool tryMove(const Map& map, MapObject& object, Fixed x, Fixed y) {
+bool tryMove(Map& map, MapObject& object, Fixed x, Fixed y) {
     constexpr Fixed kHighestStep = Fixed::fromInt(24);
     const Spot spot = checkSpot(map, object, x, y);
 
@@ -105,12 +135,12 @@ bool tryMove(const Map& map, MapObject& object, Fixed x, Fixed y) {
         }
     }
 
+    takeFromMap(map, object);
     object.x = x;
     object.y = y;
     object.floorZ = spot.floor;
     object.ceilingZ = spot.ceiling;
-    object.sector = &map.sectorAt(x, y);
-    // Here the original also looks at the special lines that were crossed. They will come with the doors and the lifts
+    putInMap(map, object);
 
     return true;
 }

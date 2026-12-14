@@ -57,17 +57,6 @@ ObjectKind kindOfThing(const wad::MapThing& thing) {
     throw std::runtime_error(std::format("unknown thing {} at ({}, {})", thing.type, thing.x, thing.y));
 }
 
-// P_MobjThinker, the last part. False if the thing has to disappear
-bool updateState(MapObject& object) {
-    if (object.tics == State::kForever) {
-        return true;
-    }
-
-    --object.tics;
-
-    return object.tics != 0 || setState(object, stateOf(object.state).next);
-}
-
 } // namespace
 
 math::Angle angleOf(const wad::MapThing& thing) {
@@ -76,7 +65,7 @@ math::Angle angleOf(const wad::MapThing& thing) {
 
 MapObject spawn(ObjectKind kind, const Map& map, math::Fixed x, math::Fixed y, math::Random& random) {
     const ObjectInfo& info = infoOf(kind);
-    const Sector& sector = map.sectorAt(x, y);
+    Sector& sector = map.sectorAt(x, y);
     const bool hangs = (info.flags & flags::kSpawnCeiling) != 0;
 
     // Which player a monster looks for first (lastlook). There is only one, but the number has to be taken: if not,
@@ -138,8 +127,37 @@ bool setState(MapObject& object, StateId id) {
     return false;
 }
 
-void update(std::vector<MapObject>& objects) {
-    std::erase_if(objects, [](MapObject& object) { return !updateState(object); });
+bool update(MapObject& object) {
+    if (object.tics == State::kForever) {
+        return true;
+    }
+
+    --object.tics;
+
+    return object.tics != 0 || setState(object, stateOf(object.state).next);
+}
+
+void putInMap(Map& map, MapObject& object) {
+    object.sector = &map.sectorAt(object.x, object.y);
+
+    // Some things cannot be seen, and others cannot be hit
+    if ((object.flags & flags::kNoSector) == 0) {
+        object.sector->objects.push_back(&object);
+    }
+
+    if ((object.flags & flags::kNoBlockMap) == 0) {
+        map.blockMap.add(object);
+    }
+}
+
+void takeFromMap(Map& map, MapObject& object) {
+    if ((object.flags & flags::kNoSector) == 0) {
+        std::erase(object.sector->objects, &object);
+    }
+
+    if ((object.flags & flags::kNoBlockMap) == 0) {
+        map.blockMap.remove(object);
+    }
 }
 
 } // namespace doom::play

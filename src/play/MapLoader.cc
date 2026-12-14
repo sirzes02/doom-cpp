@@ -108,6 +108,7 @@ Map loadMap(const wad::WadFile& wad, std::string_view name) {
             .special = sector.special,
             .tag = sector.tag,
             .lines = {},
+            .objects = {},
         });
     }
 

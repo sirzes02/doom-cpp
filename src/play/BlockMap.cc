@@ -4,11 +4,14 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <stdexcept>
+#include <vector>
 
 #include "math/Fixed.h"
 #include "play/Map.h"
+#include "play/MapObject.h"
 #include "wad/ByteOrder.h"
 
 namespace doom::play {
@@ -41,18 +44,41 @@ BlockMap::BlockMap(std::span<const std::byte> data, std::span<Line> lines) {
                 throw std::out_of_range("damaged block map");
             }
 
-            blocks_[i].push_back(&lines[index]);
+            blocks_[i].lines.push_back(&lines[index]);
         }
     }
 }
 
-std::span<Line* const> BlockMap::linesAt(int column, int row) const {
+std::optional<std::size_t> BlockMap::indexOf(int column, int row) const {
     if (column < 0 || row < 0 || column >= columns_ || row >= rows_) {
-        return {};
+        return std::nullopt;
     }
 
-    return blocks_[(static_cast<std::size_t>(row) * static_cast<std::size_t>(columns_)) +
-                   static_cast<std::size_t>(column)];
+    return (static_cast<std::size_t>(row) * static_cast<std::size_t>(columns_)) + static_cast<std::size_t>(column);
+}
+
+std::span<Line* const> BlockMap::linesAt(int column, int row) const {
+    const auto index = indexOf(column, row);
+
+    return index ? std::span<Line* const>(blocks_[*index].lines) : std::span<Line* const>();
+}
+
+std::span<MapObject* const> BlockMap::objectsAt(int column, int row) const {
+    const auto index = indexOf(column, row);
+
+    return index ? std::span<MapObject* const>(blocks_[*index].objects) : std::span<MapObject* const>();
+}
+
+void BlockMap::add(MapObject& object) {
+    if (const auto index = indexOf(columnOf(object.x), rowOf(object.y))) {
+        blocks_[*index].objects.push_back(&object);
+    }
+}
+
+void BlockMap::remove(MapObject& object) {
+    if (const auto index = indexOf(columnOf(object.x), rowOf(object.y))) {
+        std::erase(blocks_[*index].objects, &object);
+    }
 }
 
 } // namespace doom::play
