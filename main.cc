@@ -21,7 +21,7 @@
 #include "app/Version.h"
 #include "math/Fixed.h"
 #include "platform/Window.h"
-#include "render/Bsp.h"
+#include "play/MapLoader.h"
 #include "video/Palette.h"
 #include "video/Screen.h"
 #include "wad/MapFormat.h"
@@ -47,27 +47,33 @@ void writeFile(const std::string& name, std::string_view contents) {
     std::cout << path << "\n";
 }
 
-void drawMap(const doom::wad::WadFile& wad, std::string_view map) {
+// Draws a map with its subsectors colored from the nearest to the farthest, seen from where the player starts
+void drawMap(const doom::wad::WadFile& wad, std::string_view name) {
     using doom::math::Fixed;
     using doom::wad::MapLump;
     using doom::wad::MapThing;
 
-    const auto read = [&](MapLump lump) { return doom::wad::findMapLump(wad, map, lump); };
+    const auto map = doom::play::loadMap(wad, name);
+    const auto player = std::ranges::find(map.things, MapThing::kPlayer1Start, &MapThing::type);
+
+    if (player == map.things.end()) {
+        throw std::runtime_error("the map has no place for the player");
+    }
+
+    const Fixed x = Fixed::fromInt(player->x);
+    const Fixed y = Fixed::fromInt(player->y);
+    const auto& sector = map.sectorAt(x, y);
+    std::cout << std::format("{} sectors. The player starts at ({}, {}): floor {} at {}, ceiling {} at {}, light {}\n",
+                             map.sectors.size(), player->x, player->y, sector.floorPicture, sector.floorHeight.toInt(),
+                             sector.ceilingPicture, sector.ceilingHeight.toInt(), sector.lightLevel);
+
+    const auto read = [&](MapLump lump) { return doom::wad::findMapLump(wad, name, lump); };
     const auto vertexes = doom::wad::readVertexes(read(MapLump::Vertexes));
     const auto lines = doom::wad::readLineDefs(read(MapLump::LineDefs));
     const auto segs = doom::wad::readSegs(read(MapLump::Segs));
     const auto subSectors = doom::wad::readSubSectors(read(MapLump::SubSectors));
-    const auto things = doom::wad::readThings(read(MapLump::Things));
-    const auto player = std::ranges::find(things, MapThing::kPlayer1Start, &MapThing::type);
-
-    if (player == things.end()) {
-        throw std::runtime_error("the map has no place for the player");
-    }
-
-    const doom::render::Bsp bsp(doom::wad::readNodes(read(MapLump::Nodes)));
-    const auto order = bsp.nearToFar(Fixed::fromInt(player->x), Fixed::fromInt(player->y));
-    const auto areas = doom::app::colorSubSectors(vertexes, segs, subSectors, order);
-    writeFile(std::format("{}.svg", map), doom::app::mapToSvg(vertexes, lines, areas));
+    const auto areas = doom::app::colorSubSectors(vertexes, segs, subSectors, map.bsp.nearToFar(x, y));
+    writeFile(std::format("{}.svg", name), doom::app::mapToSvg(vertexes, lines, areas));
 }
 
 std::span<const std::byte> findLump(const doom::wad::WadFile& wad, std::string_view name) {

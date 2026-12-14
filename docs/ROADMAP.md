@@ -43,8 +43,8 @@ At the end: the title screen in a window. Adds SDL3 to the `Brewfile`.
 
 At the end: walking through E1M1 in 3D, without collisions.
 
-- [ ] `r_defs.h`, `r_state.h`, `r_local.h`, `d_textur.h` → `src/render/`
-- [ ] `p_setup` → `src/play/MapLoader`
+- [ ] `r_defs.h`, `r_state.h`, `r_local.h`, `d_textur.h` → `src/play/Map` for the map, the rest in `src/render/`
+- [ ] `p_setup` → `src/play/MapLoader`: the block map, the reject table and the things are read in phase 6
 - [ ] `r_data` → `src/render/Textures`
 - [ ] `r_draw` → `src/render/Draw`: columns and spans
 - [ ] `r_main` → `src/render/View`

@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -52,6 +53,28 @@ struct MapLineDef {
     bool isTwoSided() const { return (flags & kTwoSided) != 0; };
 };
 
+// One of the two faces of a line (mapsidedef_t): its textures and the sector in front of it. A texture called "-" is
+// none.
+struct MapSideDef {
+    std::int16_t textureOffset = 0; // how far the textures are moved to the left
+    std::int16_t rowOffset = 0;     // and up
+    std::string topTexture;
+    std::string bottomTexture;
+    std::string middleTexture;
+    std::uint16_t sector = 0;
+};
+
+// A part of the map with the same floor, ceiling and light (mapsector_t). It can have any shape.
+struct MapSector {
+    std::int16_t floorHeight = 0;
+    std::int16_t ceilingHeight = 0;
+    std::string floorPicture;
+    std::string ceilingPicture;
+    std::int16_t lightLevel = 0; // from 0, dark, to 255
+    std::int16_t special = 0;    // what it does: blink, hurt, be a secret...
+    std::int16_t tag = 0;        // the lines with the same number act on it
+};
+
 // A thing placed on the map (mapthing_t): a monster, an item, a lamp... or where a player starts.
 struct MapThing {
     static constexpr std::int16_t kPlayer1Start = 1;
@@ -95,6 +118,8 @@ struct MapNode {
 
 std::vector<MapVertex> readVertexes(std::span<const std::byte> data);
 std::vector<MapLineDef> readLineDefs(std::span<const std::byte> data);
+std::vector<MapSideDef> readSideDefs(std::span<const std::byte> data);
+std::vector<MapSector> readSectors(std::span<const std::byte> data);
 std::vector<MapThing> readThings(std::span<const std::byte> data);
 std::vector<MapSeg> readSegs(std::span<const std::byte> data);
 std::vector<MapSubSector> readSubSectors(std::span<const std::byte> data);

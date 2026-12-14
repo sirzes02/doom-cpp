@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <span>
 #include <stdexcept>
+#include <string>
 
 namespace doom::wad {
 
@@ -34,6 +35,21 @@ std::int16_t readInt16(std::span<const std::byte> data, std::size_t offset) {
 
 std::int32_t readInt32(std::span<const std::byte> data, std::size_t offset) {
     return static_cast<std::int32_t>(readLittleEndian(data, offset, 4));
+}
+
+// Text of up to `size` characters: a shorter one is filled with zeros
+std::string readText(std::span<const std::byte> data, std::size_t offset, std::size_t size) {
+    std::string text;
+
+    for (const std::byte letter : data.subspan(offset, size)) {
+        if (letter == std::byte{0}) {
+            break;
+        }
+
+        text.push_back(std::to_integer<char>(letter));
+    }
+
+    return text;
 }
 
 } // namespace doom::wad

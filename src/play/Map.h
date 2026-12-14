@@ -1,0 +1,93 @@
+// Ported from linuxdoom-1.10/r_defs.h and r_state.h
+// Copyright (C) 1993-1996 by id Software, Inc. Licensed under the GNU GPL v2 (see LICENSE).
+#pragma once
+
+#include <cstdint>
+#include <span>
+#include <string>
+#include <vector>
+
+#include "math/Angle.h"
+#include "math/Fixed.h"
+#include "render/Bsp.h"
+#include "wad/MapFormat.h"
+
+namespace doom::play {
+
+// The map while it is being played. The pieces are the same as in the WAD (wad/MapFormat.h), with their numbers in
+// Fixed and pointers to other pieces instead of positions. What only movement or sound needs will come with them.
+
+struct Vertex {
+    math::Fixed x;
+    math::Fixed y;
+};
+
+// Its heights change during the game: doors are ceilings that go up.
+struct Sector {
+    math::Fixed floorHeight;
+    math::Fixed ceilingHeight;
+    std::string floorPicture;
+    std::string ceilingPicture;
+    int lightLevel = 0;
+    int special = 0;
+    int tag = 0;
+};
+
+struct Side {
+    math::Fixed textureOffset;
+    math::Fixed rowOffset;
+    std::string topTexture;
+    std::string bottomTexture;
+    std::string middleTexture;
+    Sector* sector = nullptr;
+};
+
+struct Line {
+    const Vertex* start = nullptr;
+    const Vertex* end = nullptr;
+    std::uint16_t flags = 0;
+    int special = 0;
+    int tag = 0;
+    Side* front = nullptr;
+    Side* back = nullptr; // null if the line has a single side
+};
+
+struct Seg {
+    const Vertex* start = nullptr;
+    const Vertex* end = nullptr;
+    math::Fixed offset;
+    math::Angle angle;
+    Side* side = nullptr;
+    Line* line = nullptr;
+    Sector* frontSector = nullptr;
+    Sector* backSector = nullptr; // null if it is a solid wall
+};
+
+struct SubSector {
+    Sector* sector = nullptr;
+    std::span<const Seg> segs;
+};
+
+struct Map {
+    std::vector<Vertex> vertexes;
+    std::vector<Sector> sectors;
+    std::vector<Side> sides;
+    std::vector<Line> lines;
+    std::vector<Seg> segs;
+    std::vector<SubSector> subSectors;
+    std::vector<wad::MapThing> things;
+    render::Bsp bsp{{}};
+
+    Map() = default;
+    ~Map() = default;
+    // The pointers of a copy would go to the pieces of the first map. Moving is fine: the pieces stay where they are
+    Map(const Map&) = delete;
+    Map& operator=(const Map&) = delete;
+    Map(Map&&) = default;
+    Map& operator=(Map&&) = default;
+
+    // The sector where a point is.
+    const Sector& sectorAt(math::Fixed x, math::Fixed y) const { return *subSectors.at(bsp.subSectorAt(x, y)).sector; }
+};
+
+} // namespace doom::play

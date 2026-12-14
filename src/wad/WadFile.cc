@@ -29,21 +29,6 @@ constexpr std::size_t kHeaderSize = 12;
 constexpr std::size_t kEntrySize = 16;
 constexpr std::size_t kNameSize = 8;
 
-// Text of up to `size` characters: a shorter one is filled with zeros
-std::string readText(std::span<const std::byte> data, std::size_t offset, std::size_t size) {
-    std::string text;
-
-    for (const std::byte letter : data.subspan(offset, size)) {
-        if (letter == std::byte{0}) {
-            break;
-        }
-
-        text.push_back(std::to_integer<char>(letter));
-    }
-
-    return text;
-}
-
 // True if `size` bytes from `position` are inside a file of `fileSize` bytes. 64 bits, so the sum cannot overflow
 bool isInside(std::int64_t position, std::int64_t size, std::size_t fileSize) {
     return position >= 0 && size >= 0 && position + size <= static_cast<std::int64_t>(fileSize);

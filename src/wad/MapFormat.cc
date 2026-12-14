@@ -23,6 +23,9 @@ constexpr std::size_t kThingSize = 10;
 constexpr std::size_t kSegSize = 12;
 constexpr std::size_t kSubSectorSize = 4;
 constexpr std::size_t kNodeSize = 28;
+constexpr std::size_t kSideDefSize = 30;
+constexpr std::size_t kSectorSize = 26;
+constexpr std::size_t kNameSize = 8;
 
 std::uint16_t readUint16(std::span<const std::byte> data, std::size_t offset) {
     return static_cast<std::uint16_t>(readInt16(data, offset));
@@ -69,6 +72,41 @@ std::vector<MapLineDef> readLineDefs(std::span<const std::byte> data) {
     }
 
     return lines;
+}
+
+std::vector<MapSideDef> readSideDefs(std::span<const std::byte> data) {
+    std::vector<MapSideDef> sides;
+
+    for (std::size_t offset = 0; offset + kSideDefSize <= data.size(); offset += kSideDefSize) {
+        sides.push_back({
+            .textureOffset = readInt16(data, offset),
+            .rowOffset = readInt16(data, offset + 2),
+            .topTexture = readText(data, offset + 4, kNameSize),
+            .bottomTexture = readText(data, offset + 12, kNameSize),
+            .middleTexture = readText(data, offset + 20, kNameSize),
+            .sector = readUint16(data, offset + 28),
+        });
+    }
+
+    return sides;
+}
+
+std::vector<MapSector> readSectors(std::span<const std::byte> data) {
+    std::vector<MapSector> sectors;
+
+    for (std::size_t offset = 0; offset + kSectorSize <= data.size(); offset += kSectorSize) {
+        sectors.push_back({
+            .floorHeight = readInt16(data, offset),
+            .ceilingHeight = readInt16(data, offset + 2),
+            .floorPicture = readText(data, offset + 4, kNameSize),
+            .ceilingPicture = readText(data, offset + 12, kNameSize),
+            .lightLevel = readInt16(data, offset + 20),
+            .special = readInt16(data, offset + 22),
+            .tag = readInt16(data, offset + 24),
+        });
+    }
+
+    return sectors;
 }
 
 std::vector<MapThing> readThings(std::span<const std::byte> data) {

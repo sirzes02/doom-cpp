@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <string>
 
 namespace doom::wad {
 
@@ -12,5 +13,8 @@ namespace doom::wad {
 // computer and at any offset. They throw std::out_of_range if the number is not entirely inside `data`.
 std::int16_t readInt16(std::span<const std::byte> data, std::size_t offset);
 std::int32_t readInt32(std::span<const std::byte> data, std::size_t offset);
+// Reads a text of up to `size` characters, such as the name of a lump: a shorter one is filled with zeros. It has to be
+// inside `data`.
+std::string readText(std::span<const std::byte> data, std::size_t offset, std::size_t size);
 
 } // namespace doom::wad
