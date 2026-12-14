@@ -50,7 +50,7 @@ inline std::vector<std::byte> makeTwoRooms(std::string_view emptied = "") {
     const std::string subSectors = numbers({2, 0, 2, 2});
     const std::string nodes = numbers({64, 0, 0, 64, 64, 0, 64, 128, 64, 0, 0, 64, 0x8001, 0x8000});
     const std::string sectors = numbers({0, 128}) + name("FLOOR4_8") + name("CEIL3_5") + numbers({160, 0, 0}) +
-                                numbers({8, 72}) + name("NUKAGE1") + name("F_SKY1") + numbers({255, 7, 5});
+                                numbers({8, 72}) + name("FLAT14") + name("F_SKY1") + numbers({255, 7, 5});
 
     std::vector<std::pair<std::string_view, std::string_view>> lumps = {
         {"E1M1", ""},   {"THINGS", things},       {"LINEDEFS", lines}, {"SIDEDEFS", sides},  {"VERTEXES", vertexes},

@@ -17,6 +17,8 @@ struct Level {
     math::Random random; // the numbers of the simulation (P_Random)
     std::vector<MapObject> objects;
     Thinkers thinkers;
+    std::vector<Side*> scrollingSides; // their textures move all the time (linespeciallist)
+    int tic = 0;                       // how many have passed (leveltime)
 
     // Puts in the map its things and its special sectors (P_SetupLevel).
     explicit Level(Map loaded);

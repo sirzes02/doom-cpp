@@ -76,7 +76,7 @@ const Graphics& graphics() {
                                      makeTexture("SKY1", 64, 128, {place(7)}),
                                      makeTexture("GRATING", 64, 32, {place(8)}),
                                  },
-                                 {plainFlat("FLOOR4_8", 60), plainFlat("CEIL3_5", 70), plainFlat("NUKAGE1", 80)})));
+                                 {plainFlat("FLOOR4_8", 60), plainFlat("CEIL3_5", 70), plainFlat("FLAT14", 80)})));
     }();
 
     return kGraphics;

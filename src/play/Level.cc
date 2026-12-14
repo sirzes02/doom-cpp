@@ -18,6 +18,8 @@ void Level::update() {
     // In the original the things are thinkers too, the first ones of the list. They will be when they can move
     play::update(objects);
     thinkers.run(*this);
+    updateSpecials(*this);
+    ++tic;
 }
 
 } // namespace doom::play

@@ -13,7 +13,12 @@ Sector* sectorAcross(const Line& line, const Sector& sector);
 // The lowest light of a sector and the ones around it (P_FindMinSurroundingLight).
 int lowestLightAround(const Sector& sector);
 
-// Starts what the special sectors do from the beginning (P_SpawnSpecials). For now, only their lights.
+// Starts what the special sectors and lines do from the beginning (P_SpawnSpecials). For now, only the lights and the
+// walls that move.
 void spawnSpecials(Level& level);
+
+// One tic of the walls that move (P_UpdateSpecials). The rest of the original, the animated pictures, is in
+// render/Animations.
+void updateSpecials(Level& level);
 
 } // namespace doom::play

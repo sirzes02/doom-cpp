@@ -4,14 +4,13 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <functional>
-#include <map>
 #include <span>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "math/Fixed.h"
+#include "render/Animations.h"
 #include "render/Posts.h"
 #include "wad/WadFile.h"
 
@@ -56,13 +55,18 @@ public:
 
     // Null for "-", which means no texture. Throws std::runtime_error if there is none with that name, in upper or
     // lower case.
+    // If it is animated, it gives the one that is seen now.
     const Texture* find(std::string_view name) const;
+
+    // Moves the animations to a tic.
+    void update(int tic) { animations_.update(tic); }
 
 private:
     void addLump(const wad::WadFile& wad, std::string_view lump);
 
     std::vector<Texture> textures_;
     std::map<std::string, std::size_t, std::less<>> numbers_;
+    Animations animations_;
 };
 
 } // namespace doom::render

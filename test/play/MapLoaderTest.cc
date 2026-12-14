@@ -21,7 +21,7 @@ TEST_CASE("loadMap reads sectors and sides", "[play]") {
     REQUIRE(map.sectors.size() == 2);
     CHECK(map.sectors[1].floorHeight == Fixed::fromInt(8));
     CHECK(map.sectors[1].ceilingHeight == Fixed::fromInt(72));
-    CHECK(map.sectors[1].floorPicture == "NUKAGE1");
+    CHECK(map.sectors[1].floorPicture == "FLAT14");
     CHECK(map.sectors[1].ceilingPicture == "F_SKY1");
     CHECK(map.sectors[1].lightLevel == 255);
     CHECK(map.sectors[1].special == 7);
@@ -70,7 +70,7 @@ TEST_CASE("Map finds the sector of a point, also after moving the map", "[play]"
     auto loaded = loadMap(WadFile(makeTwoRooms()), "E1M1");
     const auto map = std::move(loaded);
     CHECK(map.sectorAt(Fixed::fromInt(32), Fixed::fromInt(32)).floorPicture == "FLOOR4_8");
-    CHECK(map.sectorAt(Fixed::fromInt(96), Fixed::fromInt(32)).floorPicture == "NUKAGE1");
+    CHECK(map.sectorAt(Fixed::fromInt(96), Fixed::fromInt(32)).floorPicture == "FLAT14");
     REQUIRE(map.subSectors[1].segs.size() == 2);
     CHECK(map.subSectors[1].segs.data() == &map.segs[2]);
 }

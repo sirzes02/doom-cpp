@@ -3,6 +3,7 @@
 #include "render/Textures.h"
 
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <cstddef>
 #include <cstdint>
@@ -14,6 +15,7 @@
 #include <vector>
 
 #include "math/Fixed.h"
+#include "render/Animations.h"
 #include "render/Posts.h"
 #include "video/Screen.h"
 #include "wad/ByteOrder.h"
@@ -25,6 +27,17 @@ namespace doom::render {
 namespace {
 
 using Bytes = std::span<const std::byte>;
+
+// The textures of the two versions of Doom that change (animdefs)
+constexpr std::array kAnimations = {
+    AnimationNames{.first = "BLODGR1", .last = "BLODGR4"},   AnimationNames{.first = "SLADRIP1", .last = "SLADRIP3"},
+    AnimationNames{.first = "BLODRIP1", .last = "BLODRIP4"}, AnimationNames{.first = "FIREWALA", .last = "FIREWALL"},
+    AnimationNames{.first = "GSTFONT1", .last = "GSTFONT3"}, AnimationNames{.first = "FIRELAV3", .last = "FIRELAVA"},
+    AnimationNames{.first = "FIREMAG1", .last = "FIREMAG3"}, AnimationNames{.first = "FIREBLU1", .last = "FIREBLU2"},
+    AnimationNames{.first = "ROCKRED1", .last = "ROCKRED3"}, AnimationNames{.first = "BFALL1", .last = "BFALL4"},
+    AnimationNames{.first = "SFALL1", .last = "SFALL4"},     AnimationNames{.first = "WFALL1", .last = "WFALL4"},
+    AnimationNames{.first = "DBRAIN1", .last = "DBRAIN4"},
+};
 
 constexpr std::size_t kNameSize = 8;
 constexpr std::size_t kTextureHeaderSize = 22; // maptexture_t
@@ -182,6 +195,8 @@ Textures::Textures(const wad::WadFile& wad) {
     if (wad.find("TEXTURE2")) {
         addLump(wad, "TEXTURE2");
     }
+
+    animations_ = Animations(numbers_, kAnimations);
 }
 
 void Textures::addLump(const wad::WadFile& wad, std::string_view lump) {
@@ -229,7 +244,7 @@ const Texture* Textures::find(std::string_view name) const {
     }
 
     // The original uses the number 0 for no texture, so the first one of the WAD is never drawn
-    return found->second == 0 ? nullptr : &textures_[found->second];
+    return found->second == 0 ? nullptr : &textures_[animations_.current(found->second)];
 }
 
 } // namespace doom::render

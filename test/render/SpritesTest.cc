@@ -65,7 +65,7 @@ const Graphics& graphics() {
                 makeTexture("SKY1", 64, 128, {place(0)}),
                 makeTexture("GRATING", 64, 32, {place(1)}),
             },
-            {plainFlat("FLOOR4_8", 60), plainFlat("CEIL3_5", 60), plainFlat("NUKAGE1", 60)},
+            {plainFlat("FLOOR4_8", 60), plainFlat("CEIL3_5", 60), plainFlat("FLAT14", 60)},
             {
                 {.name = "TROOA1", .patch = halves(100, 101)},
                 {.name = "TROOA2A8", .patch = halves(102, 103)},

@@ -113,3 +113,20 @@ TEST_CASE("Texture knows its holes", "[render]") {
     CHECK(pasted[2].top == 2);
     CHECK(pasted[2].pixels.front() == '1');
 }
+
+TEST_CASE("Textures changes the animated ones", "[render]") {
+    Textures textures(WadFile(makeTextures({makePatch({"aaaa"}), makePatch({"bbbb"}), makePatch({"cccc"})},
+                                           {
+                                               makeTexture("FIRST", 1, 4, {place(0)}),
+                                               makeTexture("PLAIN", 1, 4, {place(0)}),
+                                               makeTexture("WALL", 1, 4, {place(0)}),
+                                               makeTexture("SLADRIP1", 1, 4, {place(0)}),
+                                               makeTexture("SLADRIP2", 1, 4, {place(1)}),
+                                               makeTexture("SLADRIP3", 1, 4, {place(2)}),
+                                           })));
+    CHECK(textOf(textures.find("SLADRIP1"), 0) == "aaaa");
+    textures.update(8);
+    CHECK(textOf(textures.find("SLADRIP1"), 0) == "bbbb");
+    CHECK(textOf(textures.find("SLADRIP3"), 0) == "aaaa");
+    CHECK(textOf(textures.find("PLAIN"), 0) == "aaaa");
+}

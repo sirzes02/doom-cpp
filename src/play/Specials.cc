@@ -4,6 +4,7 @@
 
 #include <algorithm>
 
+#include "math/Fixed.h"
 #include "play/Level.h"
 #include "play/Lights.h"
 #include "play/Map.h"
@@ -34,6 +35,7 @@ int lowestLightAround(const Sector& sector) {
 void spawnSpecials(Level& level) {
     constexpr int kFastDark = 15; // FASTDARK
     constexpr int kSlowDark = 35; // SLOWDARK: one second
+    constexpr int kScrollingWall = 48;
 
     for (Sector& sector : level.map.sectors) {
         switch (sector.special) {
@@ -64,6 +66,26 @@ void spawnSpecials(Level& level) {
             break;
         default: // 9 is a secret, 10 and 14 are doors. The rest act on the player who is in them
             break;
+        }
+    }
+
+    for (const Line& line : level.map.lines) {
+        if (line.special == kScrollingWall && line.front != nullptr) {
+            level.scrollingSides.push_back(line.front);
+        }
+    }
+}
+
+void updateSpecials(Level& level) {
+    // The original never stops adding and after 15 minutes the number overflows, which is not allowed in C++. Going
+    // back this much is not seen: the width of a texture always fits in it a whole number of times
+    constexpr math::Fixed kTurn = math::Fixed::fromInt(1024);
+
+    for (Side* side : level.scrollingSides) {
+        side->textureOffset = side->textureOffset + math::Fixed::fromInt(1);
+
+        if (side->textureOffset >= kTurn) {
+            side->textureOffset = side->textureOffset - kTurn;
         }
     }
 }

@@ -5,11 +5,10 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <functional>
-#include <map>
-#include <string>
 #include <string_view>
+#include <vector>
 
+#include "render/Animations.h"
 #include "wad/WadFile.h"
 
 namespace doom::render {
@@ -24,10 +23,16 @@ public:
     explicit Flats(const wad::WadFile& wad);
 
     // Throws std::runtime_error if there is none with that name, in upper or lower case.
+    // If it is animated, it gives the one that is seen now.
     const Flat& find(std::string_view name) const;
 
+    // Moves the animations to a tic.
+    void update(int tic) { animations_.update(tic); }
+
 private:
-    std::map<std::string, Flat, std::less<>> flats_;
+    std::vector<Flat> flats_; // also the marks in between, to have the same numbers as the original
+    PictureNumbers numbers_;
+    Animations animations_;
 };
 
 } // namespace doom::render

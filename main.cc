@@ -128,7 +128,7 @@ void run(const doom::wad::WadFile& wad, const doom::video::Palette& palette) {
 
     const auto title = drawPatch(wad, "TITLEPIC");
     doom::play::Level level(doom::play::loadMap(wad, "E1M1"));
-    const doom::render::Graphics graphics(wad);
+    doom::render::Graphics graphics(wad);
 
     doom::platform::Window window("DOOM");
     window.setPalette(palette);
@@ -159,6 +159,7 @@ void run(const doom::wad::WadFile& wad, const doom::video::Palette& palette) {
         for (int left = tics.advanceTo(std::chrono::duration_cast<std::chrono::microseconds>(time)); left > 0; --left) {
             if (!onTitle) {
                 walk.update(keyboard);
+                graphics.update(level.tic);
                 level.update();
             }
         }

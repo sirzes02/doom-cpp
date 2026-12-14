@@ -14,6 +14,12 @@ namespace doom::render {
 struct Graphics {
     explicit Graphics(const wad::WadFile& wad) : textures(wad), flats(wad), sprites(wad), lights(wad) {}
 
+    // Moves the pictures that are animated to a tic.
+    void update(int tic) {
+        textures.update(tic);
+        flats.update(tic);
+    }
+
     Textures textures;
     Flats flats;
     SpritePictures sprites;
