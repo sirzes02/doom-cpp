@@ -18,7 +18,7 @@ constexpr int kLastPost = 0xff;
 constexpr std::size_t kPostHeaderSize = 3; // the row, the length and an unused byte
 
 int byteAt(std::span<const std::byte> patch, std::size_t offset) {
-    if (offset > +patch.size()) {
+    if (offset >= patch.size()) {
         throw std::out_of_range("damaged patch");
     }
 

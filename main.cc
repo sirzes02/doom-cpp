@@ -19,11 +19,11 @@
 #include "app/ScreenPpm.h"
 #include "app/TicCounter.h"
 #include "app/Version.h"
-#include "math/Angle.h"
 #include "math/Fixed.h"
 #include "platform/Window.h"
 #include "play/Map.h"
 #include "play/MapLoader.h"
+#include "play/MapObject.h"
 #include "render/Graphics.h"
 #include "render/View.h"
 #include "render/Walls.h"
@@ -102,13 +102,14 @@ doom::video::Screen drawPatch(const doom::wad::WadFile& wad, std::string_view na
 }
 
 // What is seen from a place of the map, with the eyes at the height of the player's (VIEWHEIGHT)
-doom::video::Screen drawView(const doom::play::Map& map, const doom::render::Graphics& graphics,
-                             doom::render::View& view, const doom::app::FreeWalk& walk) {
+doom::video::Screen drawView(const doom::play::Map& map, std::span<const doom::play::MapObject> objects,
+                             const doom::render::Graphics& graphics, doom::render::View& view,
+                             const doom::app::FreeWalk& walk) {
     constexpr auto kEyes = doom::math::Fixed::fromInt(41);
     const auto floor = map.sectorAt(walk.x(), walk.y()).floorHeight;
     view.setCamera({.x = walk.x(), .y = walk.y(), .z = floor + kEyes, .angle = walk.angle()});
     doom::video::Screen screen;
-    doom::render::Walls(view, graphics, screen).draw(map);
+    doom::render::Walls(view, graphics, screen).draw(map, objects);
 
     return screen;
 }
@@ -117,10 +118,8 @@ doom::app::FreeWalk walkFromStart(const doom::play::Map& map) {
     using doom::math::Fixed;
 
     const auto& start = findStart(map);
-    // Things only look in 8 directions
-    const auto angle = doom::math::Angle::fromRaw(doom::math::kAngle45.raw() * static_cast<unsigned>(start.angle / 45));
 
-    return {Fixed::fromInt(start.x), Fixed::fromInt(start.y), angle};
+    return {Fixed::fromInt(start.x), Fixed::fromInt(start.y), doom::play::angleOf(start)};
 }
 
 // The title screen and, after Enter, a walk through the first map. Until Escape or the window is closed
@@ -129,6 +128,7 @@ void run(const doom::wad::WadFile& wad, const doom::video::Palette& palette) {
 
     const auto title = drawPatch(wad, "TITLEPIC");
     const auto map = doom::play::loadMap(wad, "E1M1");
+    const auto objects = doom::play::spawnObjects(map);
     const doom::render::Graphics graphics(wad);
 
     doom::platform::Window window("DOOM");
@@ -163,7 +163,7 @@ void run(const doom::wad::WadFile& wad, const doom::video::Palette& palette) {
             }
         }
 
-        window.show(onTitle ? title : drawView(map, graphics, view, walk));
+        window.show(onTitle ? title : drawView(map, objects, graphics, view, walk));
     }
 }
 

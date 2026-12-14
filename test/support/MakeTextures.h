@@ -46,6 +46,11 @@ inline std::string makePatch(const std::vector<std::string>& columns, std::optio
     return header + posts;
 }
 
+// A patch for a sprite: with the place of the thing in it, from its left edge and from its top
+inline std::string makeSprite(const std::vector<std::string>& columns, int left, int top) {
+    return makePatch(columns).replace(4, 4, numbers({left, top}));
+}
+
 // A patch in a texture: its number and where it goes
 inline std::string place(int patch, int left = 0, int top = 0) {
     return numbers({left, top, patch, 0, 0});
@@ -85,11 +90,18 @@ inline NamedFlat plainFlat(std::string_view title, char color) {
     return {.name = std::string(title), .pixels = std::string(std::size_t{64} * 64, color)};
 }
 
-// A WAD with these patches, called P0, P1..., these textures, makeColorMap and these flats. The game never draws the
-// first texture
+// The name and the patch of a sprite
+struct NamedSprite {
+    std::string name;
+    std::string patch;
+};
+
+// A WAD with these patches, called P0, P1..., these textures, makeColorMap, these flats and these sprites. The game
+// never draws the first texture
 inline std::vector<std::byte> makeTextures(const std::vector<std::string>& patches,
                                            const std::vector<std::string>& textures,
-                                           const std::vector<NamedFlat>& flats = {}) {
+                                           const std::vector<NamedFlat>& flats = {},
+                                           const std::vector<NamedSprite>& sprites = {}) {
     std::vector<std::string> names;
     std::string patchNames = numbers({static_cast<int>(patches.size()), 0});
     for (std::size_t i = 0; i < patches.size(); ++i) {
@@ -117,6 +129,13 @@ inline std::vector<std::byte> makeTextures(const std::vector<std::string>& patch
         lumps.emplace_back(flat.name, flat.pixels);
     }
     lumps.emplace_back("F_END", "");
+
+    lumps.emplace_back("S_START", "");
+    for (const NamedSprite& sprite : sprites) {
+        lumps.emplace_back(sprite.name, sprite.patch);
+    }
+    lumps.emplace_back("S_END", "");
+
     return makeWad(lumps);
 }
 

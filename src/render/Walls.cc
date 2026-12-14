@@ -6,6 +6,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <ranges>
+#include <vector>
 
 #include "math/Angle.h"
 #include "math/Fixed.h"
@@ -14,10 +16,10 @@
 #include "render/ColumnClipper.h"
 #include "render/Draw.h"
 #include "render/Lights.h"
-#include "render/MaskedWalls.h"
 #include "render/Planes.h"
 #include "render/Textures.h"
 #include "render/View.h"
+#include "render/WallPieces.h"
 
 namespace doom::render {
 
@@ -198,6 +200,26 @@ Parts partsOf(const play::Seg& seg, const play::Sector& front, Fixed eyes, const
     return parts;
 }
 
+// Which things the wall can hide, if they are behind it: everything, if it is solid; with a step, what is under the
+// floor in front; with a lower ceiling, what is over it
+void setSilhouette(WallPiece& piece, const play::Sector& front, Fixed eyes) {
+    const play::Sector* back = piece.seg->backSector;
+    const bool hidesAll = isSolid(*piece.seg, front);
+    const bool hasHoles = piece.texture != nullptr;
+
+    if (!hidesAll && front.floorHeight > back->floorHeight) {
+        piece.hidesBelow = front.floorHeight;
+    } else if (hidesAll || hasHoles || back->floorHeight > eyes) {
+        piece.hidesBelow = WallPiece::kHighest;
+    }
+
+    if (!hidesAll && front.ceilingHeight < back->ceilingHeight) {
+        piece.hidesOver = front.ceilingHeight;
+    } else if (hidesAll || hasHoles || back->ceilingHeight < eyes) {
+        piece.hidesOver = WallPiece::kLowest;
+    }
+}
+
 // The column of the texture that is seen in a direction, measured from the one that goes straight to the wall.
 // `offset` is the column in that one and `distance` how far it is
 int textureColumn(Angle direction, Fixed distance, Fixed offset) {
@@ -213,11 +235,13 @@ int textureColumn(Angle direction, Fixed distance, Fixed offset) {
 
 } // namespace
 
-void Walls::draw(const play::Map& map) {
+void Walls::draw(const play::Map& map, std::span<const play::MapObject> objects) {
     clipper_ = ColumnClipper{};
     open_.fill(RowRange{});
     planes_.clear();
-    maskedWalls_.clear();
+    wallPieces_.clear();
+    sprites_.clear();
+    std::vector<bool> isSectorSeen(map.sectors.size()); // a sector can have several subsectors
 
     for (const std::size_t number : map.bsp.nearToFar(view_->camera().x, view_->camera().y)) {
         if (clipper_.isFull()) {
@@ -230,13 +254,24 @@ void Walls::draw(const play::Map& map) {
         floorPlane_ = planes_.find(sector.floorHeight, sector.floorPicture, sector.lightLevel);
         ceilingPlane_ = planes_.find(sector.ceilingHeight, sector.ceilingPicture, sector.lightLevel);
 
+        // R_AddSprites. The last thing that came into the sector goes first
+        const auto sectorNumber = static_cast<std::size_t>(&sector - map.sectors.data());
+        if (!isSectorSeen[sectorNumber]) {
+            isSectorSeen[sectorNumber] = true;
+            for (const play::MapObject& object : objects | std::views::reverse) {
+                if (object.sector == &sector) {
+                    sprites_.add(object);
+                }
+            }
+        }
+
         for (const play::Seg& seg : subSector.segs) {
             addSeg(seg, sector);
         }
     }
 
     planes_.draw();
-    maskedWalls_.draw();
+    sprites_.draw(wallPieces_);
 }
 
 // R_AddLine, the last part
@@ -316,10 +351,11 @@ void Walls::drawRange(const play::Seg& seg, const play::Sector& front, ColumnRan
 
     // The exact scale at both ends. In between it grows by the same amount in each column: no more divisions
     Fixed scale = scaleAt(*view_, view_->angleOf(range.first), normal, distance);
+    Fixed lastScale = scale;
     Fixed step;
 
     if (range.last > range.first) {
-        const Fixed lastScale = scaleAt(*view_, view_->angleOf(range.last), normal, distance);
+        lastScale = scaleAt(*view_, view_->angleOf(range.last), normal, distance);
         step = Fixed::fromRaw((lastScale - scale).raw() / (range.last - range.first));
     }
 
@@ -334,14 +370,18 @@ void Walls::drawRange(const play::Seg& seg, const play::Sector& front, ColumnRan
         floorPlane_ = planes_.reserve(floorPlane_, range);
     }
 
-    MaskedWall masked{.texture = parts.masked.texture,
-                      .textureTop = parts.masked.textureTop,
-                      .light = light,
-                      .range = range,
-                      .scale = scale,
-                      .step = step,
-                      .columns = {},
-                      .open = {}};
+    WallPiece piece;
+    piece.seg = &seg;
+    piece.range = range;
+    piece.scale = scale;
+    piece.lastScale = lastScale;
+    piece.step = step;
+    piece.texture = parts.masked.texture;
+    piece.textureTop = parts.masked.textureTop;
+    piece.light = light;
+    setSilhouette(piece, front, view_->camera().z);
+    const bool hidesAll = isSolid(seg, front);
+
     Edge top(parts.top, scale, step);
     Edge bottom(parts.bottom, scale, step);
     Edge high(parts.high, scale, step);
@@ -391,9 +431,9 @@ void Walls::drawRange(const play::Seg& seg, const play::Sector& front, ColumnRan
             open.last = last;
         }
 
-        if (masked.texture != nullptr) {
-            masked.columns.push_back(column);
-            masked.open.push_back(open);
+        piece.open.push_back(hidesAll ? RowRange{.first = View::kHeight, .last = -1} : open);
+        if (piece.texture != nullptr) {
+            piece.textureColumns.emplace_back(column);
         }
 
         scale = scale + step;
@@ -403,9 +443,7 @@ void Walls::drawRange(const play::Seg& seg, const play::Sector& front, ColumnRan
         low.next();
     }
 
-    if (masked.texture != nullptr) {
-        maskedWalls_.add(std::move(masked));
-    }
+    wallPieces_.add(std::move(piece));
 }
 
 } // namespace doom::render

@@ -4,6 +4,7 @@
 
 #include "render/Flats.h"
 #include "render/Lights.h"
+#include "render/SpritePictures.h"
 #include "render/Textures.h"
 #include "wad/WadFile.h"
 
@@ -11,10 +12,11 @@ namespace doom::render {
 
 // What the renderer needs from the WAD, the same for all the maps (R_InitData).
 struct Graphics {
-    explicit Graphics(const wad::WadFile& wad) : textures(wad), flats(wad), lights(wad) {}
+    explicit Graphics(const wad::WadFile& wad) : textures(wad), flats(wad), sprites(wad), lights(wad) {}
 
     Textures textures;
     Flats flats;
+    SpritePictures sprites;
     Lights lights;
 };
 
