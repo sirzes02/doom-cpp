@@ -4,13 +4,16 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <ranges>
 
 #include "math/Fixed.h"
 #include "play/Info.h"
 #include "play/InfoIds.h"
+#include "play/Level.h"
 #include "play/Map.h"
 #include "play/MapGeometry.h"
 #include "play/MapObject.h"
+#include "play/Specials.h"
 
 namespace doom::play {
 
@@ -37,7 +40,7 @@ bool isWall(const Line& line, const MapObject& object) {
 }
 
 // Adds to a place what a line has. False if it cannot be crossed (PIT_CheckLine)
-bool addLine(Spot& spot, const Line& line, const MapObject& object, const Box& box) {
+bool addLine(Spot& spot, Line& line, const MapObject& object, const Box& box) {
     if (!crosses(line, box)) {
         return true;
     }
@@ -50,6 +53,11 @@ bool addLine(Spot& spot, const Line& line, const MapObject& object, const Box& b
     spot.floor = std::max(spot.floor, opening.bottom);
     spot.ceiling = std::min(spot.ceiling, opening.top);
     spot.lowFloor = std::min(spot.lowFloor, opening.lowFloor);
+
+    // It may be in several blocks
+    if (line.special != 0 && std::ranges::find(spot.specialLines, &line) == spot.specialLines.end()) {
+        spot.specialLines.push_back(&line);
+    }
 
     return true;
 }
@@ -80,8 +88,11 @@ template <typename Check> bool allBlocks(const BlockMap& blocks, const Box& box,
 
 Spot checkSpot(const Map& map, const MapObject& object, Fixed x, Fixed y) {
     const Sector& sector = map.sectorAt(x, y);
-    Spot spot{
-        .isFree = true, .floor = sector.floorHeight, .ceiling = sector.ceilingHeight, .lowFloor = sector.floorHeight};
+    Spot spot{.isFree = true,
+              .floor = sector.floorHeight,
+              .ceiling = sector.ceilingHeight,
+              .lowFloor = sector.floorHeight,
+              .specialLines = {}};
 
     if (hasAny(object, flags::kNoClip)) {
         return spot;
@@ -103,7 +114,7 @@ Spot checkSpot(const Map& map, const MapObject& object, Fixed x, Fixed y) {
     // result is the same
     const auto addLines = [&](int column, int row) {
         return std::ranges::all_of(blocks.linesAt(column, row),
-                                   [&](const Line* line) { return addLine(spot, *line, object, box); });
+                                   [&](Line* line) { return addLine(spot, *line, object, box); });
     };
 
     spot.isFree = allBlocks(blocks, wideBox, hasNoObject) && allBlocks(blocks, box, addLines);
@@ -111,8 +122,9 @@ Spot checkSpot(const Map& map, const MapObject& object, Fixed x, Fixed y) {
     return spot;
 }
 
-bool tryMove(Map& map, MapObject& object, Fixed x, Fixed y) {
+bool tryMove(Level& level, MapObject& object, Fixed x, Fixed y) {
     constexpr Fixed kHighestStep = Fixed::fromInt(24);
+    Map& map = level.map;
     const Spot spot = checkSpot(map, object, x, y);
 
     if (!spot.isFree) {
@@ -131,6 +143,8 @@ bool tryMove(Map& map, MapObject& object, Fixed x, Fixed y) {
         }
     }
 
+    const Fixed oldX = object.x;
+    const Fixed oldY = object.y;
     takeFromMap(map, object);
     object.x = x;
     object.y = y;
@@ -138,7 +152,16 @@ bool tryMove(Map& map, MapObject& object, Fixed x, Fixed y) {
     object.ceilingZ = spot.ceiling;
     putInMap(map, object);
 
-    // Here the original also looks at the special lines that were crossed. They will come with the doors and the lifts
+    // To touch a line is not enough: its center has to go to the other side. The last one is the first, like in the
+    // original
+    if (!hasAny(object, flags::kTeleport | flags::kNoClip)) {
+        for (Line* line : spot.specialLines | std::views::reverse) {
+            if (isBehind(*line, object.x, object.y) != isBehind(*line, oldX, oldY)) {
+                crossLine(level, *line, object);
+            }
+        }
+    }
+
     return true;
 }
 

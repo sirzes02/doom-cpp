@@ -105,7 +105,7 @@ TEST_CASE("The ceiling stops what goes up", "[play]") {
 TEST_CASE("A dead body does not stop at the edge of a step", "[play]") {
     Level level = twoRooms();
     MapObject& body = put(level, ObjectKind::Barrel);
-    REQUIRE(doom::play::tryMove(level.map, body, Fixed::fromInt(60), Fixed::fromInt(32)));
+    REQUIRE(doom::play::tryMove(level, body, Fixed::fromInt(60), Fixed::fromInt(32)));
     body.z = body.floorZ;
     body.momentumX = Fixed::fromRaw(-0x4001);
     body.flags |= doom::play::flags::kCorpse;

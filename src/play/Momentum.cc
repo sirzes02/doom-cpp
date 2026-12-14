@@ -7,7 +7,7 @@
 #include "math/Fixed.h"
 #include "play/Info.h"
 #include "play/InfoIds.h"
-#include "play/Map.h"
+#include "play/Level.h"
 #include "play/MapObject.h"
 #include "play/Movement.h"
 #include "play/Player.h"
@@ -64,7 +64,7 @@ void slowDown(MapObject& object) {
 
 } // namespace
 
-void moveAcross(Map& map, MapObject& object) {
+void moveAcross(Level& level, MapObject& object) {
     constexpr Fixed kLongest = Fixed::fromRaw(kFastest.raw() / 2);
 
     object.momentumX = std::clamp(object.momentumX, -kFastest, kFastest);
@@ -88,12 +88,12 @@ void moveAcross(Map& map, MapObject& object) {
             leftY = Fixed{};
         }
 
-        if (tryMove(map, object, x, y)) {
+        if (tryMove(level, object, x, y)) {
             continue;
         }
 
         if (object.player != nullptr) {
-            slide(map, object);
+            slide(level, object);
         } else {
             object.momentumX = Fixed{};
             object.momentumY = Fixed{};

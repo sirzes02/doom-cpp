@@ -16,6 +16,8 @@
 
 namespace doom::play {
 
+struct Level;
+
 struct Player;
 
 // A thing that is in the map (mobj_t): a monster, a barrel, a weapon to take... For now, only what is needed to see it.
@@ -65,7 +67,7 @@ std::vector<MapObject> spawnObjects(const Map& map, math::Random& random);
 bool setState(MapObject& object, StateId id);
 
 // One tic of a thing: it moves and goes through its states. False if it has to disappear (P_MobjThinker).
-bool update(Map& map, MapObject& object);
+bool update(Level& level, MapObject& object);
 
 // Tells the sector and the block where a thing is that they have it, so that it can be seen and hit
 // (P_SetThingPosition). It has to be at the same address until it is taken out.

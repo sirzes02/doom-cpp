@@ -10,6 +10,7 @@
 #include "math/Random.h"
 #include "play/Info.h"
 #include "play/InfoIds.h"
+#include "play/Level.h"
 #include "play/Map.h"
 #include "play/MapLoader.h"
 #include "support/MakeMap.h"
@@ -17,6 +18,7 @@
 
 using doom::math::Fixed;
 using doom::math::Random;
+using doom::play::Level;
 using doom::play::Map;
 using doom::play::MapObject;
 using doom::play::ObjectKind;
@@ -87,16 +89,16 @@ TEST_CASE("spawn hangs some things from the ceiling", "[play]") {
 }
 
 TEST_CASE("update goes through the states", "[play]") {
-    Map map = twoRooms();
+    Level level(twoRooms());
     Random random;
     std::vector<MapObject> objects = {
-        doom::play::spawn(ObjectKind::Troop, map, Fixed::fromInt(32), Fixed::fromInt(32), random),
-        doom::play::spawn(ObjectKind::Puff, map, Fixed::fromInt(32), Fixed::fromInt(32), random),
-        doom::play::spawn(ObjectKind::Misc31, map, Fixed::fromInt(32), Fixed::fromInt(32), random),
+        doom::play::spawn(ObjectKind::Troop, level.map, Fixed::fromInt(32), Fixed::fromInt(32), random),
+        doom::play::spawn(ObjectKind::Puff, level.map, Fixed::fromInt(32), Fixed::fromInt(32), random),
+        doom::play::spawn(ObjectKind::Misc31, level.map, Fixed::fromInt(32), Fixed::fromInt(32), random),
     };
     const auto updateTimes = [&](int times) {
         for (int i = 0; i < times; ++i) {
-            std::erase_if(objects, [&](MapObject& object) { return !doom::play::update(map, object); });
+            std::erase_if(objects, [&](MapObject& object) { return !doom::play::update(level, object); });
         }
     };
 

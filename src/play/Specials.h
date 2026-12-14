@@ -5,6 +5,7 @@
 #include "math/Fixed.h"
 #include "play/Level.h"
 #include "play/Map.h"
+#include "play/MapObject.h"
 
 namespace doom::play {
 
@@ -21,8 +22,11 @@ math::Fixed lowestCeilingAround(const Sector& sector);
 // doors with a clock and the walls that move.
 void spawnSpecials(Level& level);
 
-// One tic of the walls that move (P_UpdateSpecials). The rest of the original, the animated pictures, is in
-// render/Animations.
+// Does what a line does when something goes through it (P_CrossSpecialLine). For now, only the doors.
+void crossLine(Level& level, Line& line, const MapObject& object);
+
+// One tic of the walls that move and the switches (P_UpdateSpecials). The rest of the original, the animated pictures,
+// is in render/Animations.
 void updateSpecials(Level& level);
 
 } // namespace doom::play

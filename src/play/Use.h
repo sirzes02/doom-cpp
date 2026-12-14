@@ -1,4 +1,4 @@
-// Ported from linuxdoom-1.10/p_map.c and p_switch.c
+// Ported from linuxdoom-1.10/p_map.c
 // Copyright (C) 1993-1996 by id Software, Inc. Licensed under the GNU GPL v2 (see LICENSE).
 #pragma once
 
@@ -7,7 +7,7 @@
 
 namespace doom::play {
 
-// Uses what is in front of the player: a door, a switch... (P_UseLines and P_UseSpecialLine). For now, only the doors.
+// Uses what is in front of the player: a door, a switch... (P_UseLines).
 void use(Level& level, const MapObject& user);
 
 } // namespace doom::play

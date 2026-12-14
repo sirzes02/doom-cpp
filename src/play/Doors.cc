@@ -23,22 +23,14 @@ using math::Fixed;
 namespace {
 
 constexpr int kTicsPerSecond = 35;
-constexpr Fixed kSpeed = Fixed::fromInt(2); // VDOORSPEED
-constexpr Fixed kFastSpeed = Fixed::fromInt(8);
-
-// What it does when it arrives (vldoor_e)
-enum class DoorKind : std::uint8_t {
-    Raise,   // it waits, and closes again
-    Open,    // it stays open
-    Delayed, // it has not opened yet (raiseIn5Mins). Then it is as Raise
-};
 
 enum class DoorState : std::uint8_t { Opening, WaitingOpen, Closing, WaitingClosed };
 
 // vldoor_t and T_VerticalDoor
 class Door : public Thinker {
 public:
-    Door(Sector& sector, DoorKind kind, Fixed speed) : sector_(&sector), speed_(speed), kind_(kind) {
+    Door(Sector& sector, DoorKind kind, DoorSpeed speed)
+        : sector_(&sector), speed_(Fixed::fromInt(speed == DoorSpeed::Fast ? 8 : 2)), kind_(kind) {
         constexpr Fixed kUnderCeiling = Fixed::fromInt(4);
 
         top_ = lowestCeilingAround(sector) - kUnderCeiling;
@@ -66,7 +58,10 @@ public:
         case DoorState::WaitingClosed:
             if (--tics_ == 0) {
                 open();
-                kind_ = DoorKind::Raise;
+
+                if (kind_ == DoorKind::Delayed) {
+                    kind_ = DoorKind::Raise;
+                }
             }
             break;
         case DoorState::Opening:
@@ -77,13 +72,13 @@ public:
         case DoorState::Closing:
             switch (lowerCeiling(level.map, *sector_, speed_, sector_->floorHeight)) {
             case PlaneMove::Arrived:
-                // The others go on pushing the floor forever, like in the original
-                if (kind_ == DoorKind::Raise) {
-                    finish();
-                }
+                arriveClosed();
                 break;
             case PlaneMove::Blocked:
-                open(); // there is someone under it
+                // There is someone under it. The ones that only close insist
+                if (kind_ != DoorKind::Close) {
+                    open();
+                }
                 break;
             case PlaneMove::Moving:
                 break;
@@ -93,12 +88,22 @@ public:
     }
 
 private:
+    // A door can be used while it moves, so it may arrive where its kind does not expect. Then it goes on pushing
+    // forever, like in the original
     void arriveOpen() {
         constexpr int kOpenTics = 150; // VDOORWAIT: a bit more than 4 seconds
 
         if (kind_ == DoorKind::Raise) {
             wait(DoorState::WaitingOpen, kOpenTics);
-        } else if (kind_ == DoorKind::Open) {
+        } else if (kind_ == DoorKind::Open || kind_ == DoorKind::CloseThenOpen) {
+            finish();
+        }
+    }
+
+    void arriveClosed() {
+        if (kind_ == DoorKind::CloseThenOpen) {
+            wait(DoorState::WaitingClosed, 30 * kTicsPerSecond);
+        } else if (kind_ == DoorKind::Raise || kind_ == DoorKind::Close) {
             finish();
         }
     }
@@ -116,7 +121,7 @@ private:
     DoorState state_ = DoorState::Opening;
 };
 
-Door& addDoor(Level& level, Sector& sector, DoorKind kind, Fixed speed) {
+Door& addDoor(Level& level, Sector& sector, DoorKind kind, DoorSpeed speed) {
     auto door = std::make_unique<Door>(sector, kind, speed);
     Door& added = *door;
     level.thinkers.add(std::move(door));
@@ -128,7 +133,7 @@ Door& addDoor(Level& level, Sector& sector, DoorKind kind, Fixed speed) {
 // What a line that opens a door does
 struct DoorLine {
     DoorKind kind = DoorKind::Raise;
-    bool isFast = false;
+    DoorSpeed speed = DoorSpeed::Normal;
     std::optional<KeyColor> key = std::nullopt; // the one it needs
 };
 
@@ -149,21 +154,62 @@ DoorLine doorLineOf(int special) {
     case 34:
         return {.kind = DoorKind::Open, .key = KeyColor::Yellow};
     case 117:
-        return {.isFast = true};
+        return {.speed = DoorSpeed::Fast};
     case 118:
-        return {.kind = DoorKind::Open, .isFast = true};
+        return {.kind = DoorKind::Open, .speed = DoorSpeed::Fast};
     default: // 1
         return {};
     }
 }
 
+// The original also says which key is missing
+bool hasKey(const MapObject& user, KeyColor color) {
+    return user.player != nullptr && user.player->hasKey(color);
+}
+
 } // namespace
+
+bool moveDoors(Level& level, const Line& line, DoorKind kind, DoorSpeed speed) {
+    bool hasMoved = false;
+
+    for (Sector& sector : level.map.sectors) {
+        if (sector.tag != line.tag || sector.mover != nullptr) {
+            continue;
+        }
+
+        Door& door = addDoor(level, sector, kind, speed);
+        hasMoved = true;
+
+        if (kind == DoorKind::Close || kind == DoorKind::CloseThenOpen) {
+            door.close();
+        }
+
+        // It goes back to where it was
+        if (kind == DoorKind::CloseThenOpen) {
+            door.setTop(sector.ceilingHeight);
+        }
+    }
+
+    return hasMoved;
+}
+
+bool openLockedDoors(Level& level, const Line& line, const MapObject& user) {
+    KeyColor color = KeyColor::Blue; // 99 and 133
+
+    if (line.special == 134 || line.special == 135) {
+        color = KeyColor::Red;
+    } else if (line.special == 136 || line.special == 137) {
+        color = KeyColor::Yellow;
+    }
+
+    return hasKey(user, color) && moveDoors(level, line, DoorKind::Open, DoorSpeed::Fast);
+}
 
 void useDoor(Level& level, Line& line, const MapObject& user) {
     const DoorLine doorLine = doorLineOf(line.special);
 
     // The original also says which key is missing
-    if (doorLine.key && (user.player == nullptr || !user.player->hasKey(*doorLine.key))) {
+    if (doorLine.key && !hasKey(user, *doorLine.key)) {
         return;
     }
 
@@ -187,7 +233,7 @@ void useDoor(Level& level, Line& line, const MapObject& user) {
         return;
     }
 
-    addDoor(level, sector, doorLine.kind, doorLine.isFast ? kFastSpeed : kSpeed);
+    addDoor(level, sector, doorLine.kind, doorLine.speed);
 
     if (doorLine.kind == DoorKind::Open) {
         line.special = 0; // only once
@@ -195,7 +241,7 @@ void useDoor(Level& level, Line& line, const MapObject& user) {
 }
 
 void closeLater(Level& level, Sector& sector) {
-    Door& door = addDoor(level, sector, DoorKind::Raise, kSpeed);
+    Door& door = addDoor(level, sector, DoorKind::Raise, DoorSpeed::Normal);
     door.wait(DoorState::WaitingOpen, 30 * kTicsPerSecond);
     // If there is someone under it, it goes back here. The original forgets to say where
     door.setTop(sector.ceilingHeight);
@@ -203,7 +249,8 @@ void closeLater(Level& level, Sector& sector) {
 }
 
 void openLater(Level& level, Sector& sector) {
-    addDoor(level, sector, DoorKind::Delayed, kSpeed).wait(DoorState::WaitingClosed, 5 * 60 * kTicsPerSecond);
+    addDoor(level, sector, DoorKind::Delayed, DoorSpeed::Normal)
+        .wait(DoorState::WaitingClosed, 5 * 60 * kTicsPerSecond);
     sector.special = 0;
 }
 

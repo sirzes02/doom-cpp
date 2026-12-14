@@ -8,6 +8,7 @@
 #include "math/Angle.h"
 #include "math/Fixed.h"
 #include "math/Tables.h"
+#include "play/Level.h"
 #include "play/Map.h"
 #include "play/MapGeometry.h"
 #include "play/MapObject.h"
@@ -104,13 +105,13 @@ void followWall(MapObject& object, const Line& line, Fixed part) {
 
 } // namespace
 
-void slide(Map& map, MapObject& object) {
+void slide(Level& level, MapObject& object) {
     constexpr int kTries = 2; // with more it could turn forever in a corner
     constexpr Fixed kOne = Fixed::fromInt(1);
     constexpr Fixed kMargin = Fixed::fromRaw(0x800); // not to touch the wall
 
     for (int i = 0; i < kTries; ++i) {
-        const auto wall = nearestWall(map.blockMap, object);
+        const auto wall = nearestWall(level.map.blockMap, object);
 
         if (!wall) {
             break; // it has hit a thing, or something between its corners
@@ -120,7 +121,7 @@ void slide(Map& map, MapObject& object) {
         const Fixed part = wall->fraction - kMargin;
 
         if (part > Fixed{} &&
-            !tryMove(map, object, object.x + (object.momentumX * part), object.y + (object.momentumY * part))) {
+            !tryMove(level, object, object.x + (object.momentumX * part), object.y + (object.momentumY * part))) {
             break;
         }
 
@@ -131,14 +132,14 @@ void slide(Map& map, MapObject& object) {
         // And the rest, along it
         followWall(object, *wall->line, kOne - wall->fraction);
 
-        if (tryMove(map, object, object.x + object.momentumX, object.y + object.momentumY)) {
+        if (tryMove(level, object, object.x + object.momentumX, object.y + object.momentumY)) {
             return;
         }
     }
 
     // The last chance: only to the north or the south, and if not, only to the east or the west
-    if (!tryMove(map, object, object.x, object.y + object.momentumY)) {
-        tryMove(map, object, object.x + object.momentumX, object.y);
+    if (!tryMove(level, object, object.x, object.y + object.momentumY)) {
+        tryMove(level, object, object.x + object.momentumX, object.y);
     }
 }
 

@@ -18,6 +18,8 @@
 #include "wad/WadFile.h"
 
 using doom::math::Fixed;
+using doom::play::DoorKind;
+using doom::play::DoorSpeed;
 using doom::play::KeyColor;
 using doom::play::Level;
 using doom::play::Map;
@@ -153,4 +155,36 @@ TEST_CASE("Some doors have a clock", "[play]") {
         update(level, 250); // and it closes again
         CHECK(ceiling(level) == Fixed::fromInt(8));
     }
+}
+
+TEST_CASE("A door that only closes insists", "[play]") {
+    Map map = doorMap(0);
+    map.sectors[1].ceilingHeight = Fixed::fromInt(72);
+    Level level(std::move(map));
+    auto& line = level.map.lines[1];
+    line.tag = level.map.sectors[1].tag;
+    MapObject& imp = level.add(
+        doom::play::spawn(ObjectKind::Troop, level.map, Fixed::fromInt(96), Fixed::fromInt(32), level.random));
+    REQUIRE(doom::play::moveDoors(level, line, DoorKind::Close, DoorSpeed::Normal));
+    CHECK_FALSE(doom::play::moveDoors(level, line, DoorKind::Open, DoorSpeed::Normal)); // it is already moving
+    update(level, 100);
+    CHECK(ceiling(level) == Fixed::fromInt(64));
+    doom::play::takeFromMap(level.map, imp);
+    update(level, 29);
+    CHECK(ceiling(level) == Fixed::fromInt(8));
+    CHECK(level.map.sectors[1].mover == nullptr);
+}
+
+TEST_CASE("A door closes for 30 seconds", "[play]") {
+    Map map = doorMap(0);
+    map.sectors[1].ceilingHeight = Fixed::fromInt(28);
+    Level level(std::move(map));
+    auto& line = level.map.lines[1];
+    line.tag = level.map.sectors[1].tag;
+    REQUIRE(doom::play::moveDoors(level, line, DoorKind::CloseThenOpen, DoorSpeed::Normal));
+    update(level, 11 + (30 * 35));
+    CHECK(ceiling(level) == Fixed::fromInt(8));
+    update(level, 11); // and it goes back to where it was
+    CHECK(ceiling(level) == Fixed::fromInt(28));
+    CHECK(level.map.sectors[1].mover == nullptr);
 }

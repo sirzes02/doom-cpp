@@ -1,43 +1,19 @@
-// Ported from linuxdoom-1.10/p_map.c and p_switch.c
+// Ported from linuxdoom-1.10/p_map.c
 // Copyright (C) 1993-1996 by id Software, Inc. Licensed under the GNU GPL v2 (see LICENSE).
 #include "play/Use.h"
 
 #include "math/Fixed.h"
 #include "math/Tables.h"
-#include "play/Doors.h"
 #include "play/Level.h"
 #include "play/Map.h"
 #include "play/MapGeometry.h"
 #include "play/MapObject.h"
+#include "play/Switches.h"
 #include "play/Trace.h"
 
 namespace doom::play {
 
 using math::Fixed;
-
-namespace {
-
-// P_UseSpecialLine. The switches will also come here
-void useLine(Level& level, Line& line, const MapObject& user) {
-    switch (line.special) {
-    case 1:
-    case 26:
-    case 27:
-    case 28:
-    case 31:
-    case 32:
-    case 33:
-    case 34:
-    case 117:
-    case 118:
-        useDoor(level, line, user);
-        break;
-    default:
-        break;
-    }
-}
-
-} // namespace
 
 void use(Level& level, const MapObject& user) {
     constexpr Fixed kReach = Fixed::fromInt(64); // USERANGE

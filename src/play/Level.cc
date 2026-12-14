@@ -26,7 +26,7 @@ public:
 
     void think(Level& level) override {
         // P_RemoveMobj
-        if (!play::update(level.map, object_)) {
+        if (!play::update(level, object_)) {
             takeFromMap(level.map, object_);
             remove();
         }

@@ -128,11 +128,11 @@ bool setState(MapObject& object, StateId id) {
     return false;
 }
 
-bool update(Map& map, MapObject& object) {
+bool update(Level& level, MapObject& object) {
     using math::Fixed;
 
     if (object.momentumX != Fixed{} || object.momentumY != Fixed{}) {
-        moveAcross(map, object);
+        moveAcross(level, object);
     }
 
     if (object.z != object.floorZ || object.momentumZ != Fixed{}) {

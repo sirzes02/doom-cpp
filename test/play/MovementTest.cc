@@ -35,7 +35,7 @@ MapObject& put(Level& level, ObjectKind kind, int x = 32) {
 }
 
 bool moveTo(Level& level, MapObject& object, int x) {
-    return doom::play::tryMove(level.map, object, Fixed::fromInt(x), Fixed::fromInt(32));
+    return doom::play::tryMove(level, object, Fixed::fromInt(x), Fixed::fromInt(32));
 }
 
 // If a new thing can go from the middle of the first room to the step
