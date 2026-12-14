@@ -71,8 +71,8 @@ TEST_CASE("readNodes reads every field of a node", "[wad]") {
     CHECK(nodes[0].y == 1);
     CHECK(nodes[0].dx == 2);
     CHECK(nodes[0].dy == 3);
-    CHECK(nodes[0].boxes[0][0] == 4);
-    CHECK(nodes[0].boxes[1][3] == 11);
+    CHECK(nodes[0].boxes[0].top == 4);
+    CHECK(nodes[0].boxes[1].right == 11);
     CHECK(nodes[0].children[0] == 12);
     CHECK(nodes[0].children[1] == 13);
     CHECK(nodes[1].x == 14);

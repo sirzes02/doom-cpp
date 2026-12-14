@@ -9,12 +9,6 @@
 
 namespace doom::render {
 
-// Some columns of the screen in a row, both ends included (cliprange_t).
-struct ColumnRange {
-    int first = 0;
-    int last = 0;
-};
-
 // Remembers which columns a solid wall already covers: what is behind it cannot be seen. The original keeps a sorted
 // list of ranges (solidsegs) that can get full. One mark per column gives the same answers and is simpler.
 class ColumnClipper {
@@ -24,12 +18,8 @@ public:
 
     void cover(ColumnRange range);
 
-    // True if nothing else can be seen.
-    bool isFull() const { return covered_ == View::kWidth; }
-
 private:
     std::array<bool, View::kWidth> isCovered_{};
-    int covered_ = 0;
 };
 
 } // namespace doom::render

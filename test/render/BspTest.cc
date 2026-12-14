@@ -11,7 +11,9 @@
 
 using doom::math::Fixed;
 using doom::render::Bsp;
+using doom::render::edgesOf;
 using doom::render::sideOf;
+using doom::wad::MapBox;
 using doom::wad::MapNode;
 
 namespace {
@@ -64,6 +66,51 @@ TEST_CASE("Bsp goes from the nearest subsector to the farthest", "[render]") {
     CHECK(bsp.nearToFar(at(5), at(5)) == std::vector<std::size_t>{0, 1, 2});
     CHECK(bsp.nearToFar(at(5), at(-5)) == std::vector<std::size_t>{0, 2, 1});
     CHECK(bsp.nearToFar(at(-5), at(-5)) == std::vector<std::size_t>{2, 1, 0});
+}
+
+TEST_CASE("Bsp skips what is in a box that cannot be seen", "[render]") {
+    auto nodes = makeNodes();
+    nodes[1].boxes[1] = {.top = 9, .bottom = -9, .left = -9, .right = 0};
+    nodes[0].boxes[1] = {.top = 0, .bottom = -9, .left = -9, .right = 0};
+    const Bsp bsp(nodes);
+
+    // The numbers of the subsectors and, at each cut, the top of the box that it asks about
+    const auto walk = [&](int hiddenTop) {
+        std::vector<int> steps;
+        bsp.walk(
+            at(5), at(5), [&](std::size_t number) { steps.push_back(static_cast<int>(number)); },
+            [&](const MapBox& box) {
+                steps.push_back(100 + box.top);
+                return box.top != hiddenTop;
+            });
+        return steps;
+    };
+
+    CHECK(walk(1) == std::vector<int>{0, 109, 1, 100, 2}); // it sees everything
+    CHECK(walk(0) == std::vector<int>{0, 109, 1, 100});
+    CHECK(walk(9) == std::vector<int>{0, 109});
+}
+
+TEST_CASE("edgesOf finds the corners at both sides of a box", "[render]") {
+    const MapBox box{.top = 20, .bottom = 10, .left = 1, .right = 5};
+    const auto edges = [&](int x, int y) {
+        const auto found = edgesOf(box, at(x), at(y));
+        return found ? std::vector<int>{found->leftX.toInt(), found->leftY.toInt(), found->rightX.toInt(),
+                                        found->rightY.toInt()}
+                     : std::vector<int>{};
+    };
+
+    // Above it, at its sides and below it
+    CHECK(edges(0, 30) == std::vector<int>{5, 20, 1, 10});
+    CHECK(edges(3, 30) == std::vector<int>{5, 20, 1, 20});
+    CHECK(edges(6, 30) == std::vector<int>{5, 10, 1, 20});
+    CHECK(edges(0, 15) == std::vector<int>{1, 20, 1, 10});
+    CHECK(edges(6, 15) == std::vector<int>{5, 10, 5, 20});
+    CHECK(edges(0, 0) == std::vector<int>{1, 20, 5, 10});
+    CHECK(edges(3, 0) == std::vector<int>{1, 10, 5, 10});
+    CHECK(edges(6, 0) == std::vector<int>{1, 10, 5, 20});
+
+    CHECK(edges(3, 15).empty()); // in it
 }
 
 TEST_CASE("Bsp accepts a map with a single subsector and rejects a damaged tree", "[render]") {

@@ -5,6 +5,8 @@
 #include <cstddef>
 #include <vector>
 
+#include "render/View.h"
+
 namespace doom::render {
 
 std::vector<ColumnRange> ColumnClipper::visibleParts(ColumnRange range) const {
@@ -28,9 +30,7 @@ std::vector<ColumnRange> ColumnClipper::visibleParts(ColumnRange range) const {
 
 void ColumnClipper::cover(ColumnRange range) {
     for (int x = range.first; x <= range.last; ++x) {
-        bool& isCovered = isCovered_[static_cast<std::size_t>(x)];
-        covered_ += isCovered ? 0 : 1;
-        isCovered = true;
+        isCovered_[static_cast<std::size_t>(x)] = true;
     }
 }
 

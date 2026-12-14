@@ -2,10 +2,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "render/View.h"
-
 using doom::render::ColumnClipper;
-using doom::render::View;
 
 TEST_CASE("ColumnClipper gives the parts that nothing covers yet", "[render]") {
     ColumnClipper clipper;
@@ -23,13 +20,4 @@ TEST_CASE("ColumnClipper gives the parts that nothing covers yet", "[render]") {
     CHECK(parts[1].last == 29);
     CHECK(parts[2].first == 41);
     CHECK(parts[2].last == 50);
-}
-
-TEST_CASE("ColumnClipper knows when the screen is full", "[render]") {
-    ColumnClipper clipper;
-    clipper.cover({.first = 0, .last = 200});
-    clipper.cover({.first = 100, .last = View::kWidth - 2}); // some columns twice
-    CHECK_FALSE(clipper.isFull());
-    clipper.cover({.first = View::kWidth - 1, .last = View::kWidth - 1});
-    CHECK(clipper.isFull());
 }

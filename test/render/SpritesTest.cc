@@ -197,3 +197,14 @@ TEST_CASE("Sprites have the light of their sector, unless they shine", "[render]
     lamp.isBright = true;
     CHECK(pixelAt(look(map, {lamp}), 150, 150) == 0);
 }
+
+TEST_CASE("Sprites only has the things of the sectors that may be seen", "[render]") {
+    const Map map = twoRooms();
+    // Looking to the north from the first room, the second one is at the right. Something at its edge could be seen
+    MapObject barrel = objectAt(map, "BAR1", 65, 8);
+    barrel.y = Fixed::fromInt(60);
+    REQUIRE(barrel.sector == &map.sectors[1]);
+    CHECK(pixelAt(look(map, {barrel}, 32, doom::math::kAngle90), 310, 110) != 110);
+    barrel.sector = &map.sectors.front();
+    CHECK(pixelAt(look(map, {barrel}, 32, doom::math::kAngle90), 310, 110) == 110);
+}

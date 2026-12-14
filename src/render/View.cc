@@ -1,10 +1,11 @@
-// Ported from linuxdoom-1.10/r_main.c
+// Ported from linuxdoom-1.10/r_main.c and r_bsp.c
 // Copyright (C) 1993-1996 by id Software, Inc. Licensed under the GNU GPL v2 (see LICENSE).
 #include "render/View.h"
 
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <utility>
 
 #include "math/Angle.h"
@@ -113,6 +114,41 @@ Fixed View::distanceTo(Fixed x, Fixed y) const {
 
 int View::columnAt(Angle angle) const {
     return angleColumns_[(angle + kAngle90).fine()];
+}
+
+// R_AddLine and R_CheckBBox do the same here
+std::optional<ColumnRange> View::columnsBetween(Angle start, Angle end) const {
+    const Angle edge = angleOf(0); // the left edge of the view, 45 degrees
+    const Angle span = start - end;
+
+    // From the center of the view, and cut at its edges
+    Angle left = start - camera_.angle;
+    Angle right = end - camera_.angle;
+
+    if (left + edge > edge + edge) {
+        if (left - edge >= span) {
+            return std::nullopt;
+        }
+
+        left = edge;
+    }
+
+    if (edge - right > edge + edge) {
+        if (-edge - right >= span) {
+            return std::nullopt;
+        }
+
+        right = -edge;
+    }
+
+    const int first = columnAt(left);
+    const int last = columnAt(right) - 1;
+
+    if (first > last) {
+        return std::nullopt; // between two columns
+    }
+
+    return ColumnRange{.first = first, .last = last};
 }
 
 } // namespace doom::render

@@ -45,12 +45,12 @@ At the end: walking through E1M1 in 3D, without collisions.
 
 - [ ] `r_defs.h`, `r_state.h`, `r_local.h`, `d_textur.h` → `src/play/Map` for the map, the rest in `src/render/`
 - [ ] `p_setup` → `src/play/MapLoader`: the block map, the reject table and the things are read in phase 6
-- [ ] `r_data` → `src/render/Textures`
+- [x] `r_data` → `src/render/Textures`, `src/render/Posts`, `src/render/Flats`, `src/render/Lights`, `src/render/SpritePictures`
 - [ ] `r_draw` → `src/render/Draw`: columns and spans
 - [ ] `r_main` → `src/render/View`
-- [ ] `r_bsp` → `src/render/Bsp`: the order of the subsectors is done; skipping what is out of view comes next
-- [ ] `r_segs` → `src/render/Walls`
-- [ ] `r_plane`, `r_sky` → `src/render/Planes`: floors, ceilings and sky
+- [x] `r_bsp` → `src/render/Bsp`, `src/render/ColumnClipper`, `src/render/Walls`
+- [x] `r_segs` → `src/render/Walls`, `src/render/WallPieces`
+- [x] `r_plane`, `r_sky` → `src/render/Planes`: floors, ceilings and sky
 - [ ] `r_things` → `src/render/Sprites`
 
 ## Phase 6: the simulation

@@ -1,6 +1,7 @@
 #include "render/View.h"
 
 #include <cstdlib>
+#include <vector>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -73,4 +74,26 @@ TEST_CASE("View puts 90 degrees across the screen", "[render]") {
     CHECK(isNear(view.angleOf(0), kAngle45));
     CHECK(isNear(view.angleOf(View::kCenterX), Angle{}));
     CHECK(isNear(view.angleOf(View::kWidth), -kAngle45));
+}
+
+TEST_CASE("View finds the columns between two directions", "[render]") {
+    View view;
+    view.setCamera({.x = Fixed{}, .y = Fixed{}, .z = Fixed{}, .angle = kAngle90});
+    const Angle small = Angle::fromRaw(0x10000000); // 22.5 degrees
+    const auto columns = [&](Angle start, Angle end) {
+        const auto range = view.columnsBetween(start, end);
+        return range ? std::vector<int>{range->first, range->last} : std::vector<int>{};
+    };
+
+    // Inside the screen, and more than all of it
+    CHECK(columns(kAngle90 + small, kAngle90 - small) == std::vector<int>{94, 226});
+    CHECK(columns(kAngle180 - small, small) == std::vector<int>{0, View::kWidth - 1});
+    // Cut at the left edge and at the right one
+    CHECK(columns(kAngle180, kAngle90) == std::vector<int>{0, View::kCenterX - 1});
+    CHECK(columns(kAngle90, Angle{}) == std::vector<int>{View::kCenterX, View::kWidth - 1});
+
+    CHECK(columns(kAngle180, kAngle180 - small).empty()); // out, at the left
+    CHECK(columns(small, Angle{}).empty());               // out, at the right
+    CHECK(columns(-kAngle45, -kAngle90).empty());         // behind
+    CHECK(columns(kAngle90, kAngle90).empty());           // between two columns
 }

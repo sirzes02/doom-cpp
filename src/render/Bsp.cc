@@ -4,6 +4,8 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
+#include <optional>
 #include <stdexcept>
 #include <utility>
 #include <vector>
@@ -14,6 +16,7 @@
 namespace doom::render {
 
 using math::Fixed;
+using wad::MapBox;
 using wad::MapNode;
 
 namespace {
@@ -62,6 +65,27 @@ std::size_t sideOf(math::Fixed x, math::Fixed y, const wad::MapNode& node) {
     return right < left ? 0 : 1;
 }
 
+// The original has a table (checkcoord) with the corners for each of the 8 places around the box
+std::optional<BoxEdges> edgesOf(const MapBox& box, Fixed x, Fixed y) {
+    const Fixed top = Fixed::fromInt(box.top);
+    const Fixed bottom = Fixed::fromInt(box.bottom);
+    const Fixed left = Fixed::fromInt(box.left);
+    const Fixed right = Fixed::fromInt(box.right);
+    const bool isAbove = y >= top;
+    const bool isBelow = y <= bottom && !isAbove;
+    const bool isLeft = x <= left;
+    const bool isRight = x >= right && !isLeft;
+
+    if (!isAbove && !isBelow && !isLeft && !isRight) {
+        return std::nullopt;
+    }
+
+    return BoxEdges{.leftX = isAbove || (isRight && !isBelow) ? right : left,
+                    .leftY = isLeft || (isAbove && !isRight) ? top : bottom,
+                    .rightX = isBelow || (isRight && !isAbove) ? right : left,
+                    .rightY = isRight || (isAbove && !isLeft) ? top : bottom};
+}
+
 Bsp::Bsp(std::vector<MapNode> nodes) : nodes_(std::move(nodes)) {
     // A node always comes after its children. Checking it here makes sure that going down the tree ends
     for (std::size_t i = 0; i < nodes_.size(); ++i) {
@@ -84,25 +108,34 @@ std::size_t Bsp::subSectorAt(Fixed x, Fixed y) const {
     return subSectorNumber(child);
 }
 
-std::vector<std::size_t> Bsp::nearToFar(Fixed x, Fixed y) const {
-    std::vector<std::size_t> order;
-    visit(root(), x, y, order);
-
-    return order;
+void Bsp::walk(Fixed x, Fixed y, const std::function<void(std::size_t)>& visit,
+               const std::function<bool(const MapBox&)>& mayBeSeen) const {
+    walkFrom(root(), x, y, visit, mayBeSeen);
 }
 
-void Bsp::visit(std::uint16_t child, Fixed x, Fixed y, std::vector<std::size_t>& order) const {
+void Bsp::walkFrom(std::uint16_t child, Fixed x, Fixed y, const std::function<void(std::size_t)>& visit,
+                   const std::function<bool(const MapBox&)>& mayBeSeen) const {
     if (isSubSector(child)) {
-        order.push_back(subSectorNumber(child));
+        visit(subSectorNumber(child));
 
         return;
     }
 
     const MapNode& node = nodes_[child];
-    const std::size_t side = sideOf(x, y, node);
-    visit(node.children[side], x, y, order);
-    // The original skips this half when it is out of the player's view. That comes with the view
-    visit(node.children[1 - side], x, y, order);
+    const std::size_t near = sideOf(x, y, node);
+    const std::size_t far = 1 - near;
+    walkFrom(node.children[near], x, y, visit, mayBeSeen);
+
+    if (mayBeSeen(node.boxes[far])) {
+        walkFrom(node.children[far], x, y, visit, mayBeSeen);
+    }
+}
+
+std::vector<std::size_t> Bsp::nearToFar(Fixed x, Fixed y) const {
+    std::vector<std::size_t> order;
+    walk(x, y, [&](std::size_t number) { order.push_back(number); }, [](const MapBox&) { return true; });
+
+    return order;
 }
 
 std::uint16_t Bsp::root() const {

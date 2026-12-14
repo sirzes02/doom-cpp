@@ -2,7 +2,9 @@
 // Copyright (C) 1993-1996 by id Software, Inc. Licensed under the GNU GPL v2 (see LICENSE).
 #pragma once
 
-#include <optional>
+#include <array>
+#include <cstddef>
+#include <span>
 
 #include "play/Map.h"
 #include "play/MapObject.h"
@@ -13,6 +15,7 @@
 #include "render/View.h"
 #include "render/WallPieces.h"
 #include "video/Screen.h"
+#include "wad/MapFormat.h"
 
 namespace doom::render {
 
@@ -27,11 +30,11 @@ public:
     void draw(const play::Map& map, std::span<const play::MapObject> objects = {});
 
 private:
+    // If some column between the edges of a box is not covered yet (R_CheckBBox).
+    bool mayBeSeen(const wad::MapBox& box) const;
+
     void addSeg(const play::Seg& seg, const play::Sector& front);
     void drawRange(const play::Seg& seg, const play::Sector& front, ColumnRange range);
-
-    // The columns a seg takes, hidden or not. Empty if it is out of view or seen from behind.
-    std::optional<ColumnRange> columnsOf(const play::Seg& seg) const;
 
     const View* view_;
     const Graphics* graphics_;

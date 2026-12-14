@@ -31,6 +31,13 @@ std::uint16_t readUint16(std::span<const std::byte> data, std::size_t offset) {
     return static_cast<std::uint16_t>(readInt16(data, offset));
 }
 
+MapBox readBox(std::span<const std::byte> data, std::size_t offset) {
+    return {.top = readInt16(data, offset),
+            .bottom = readInt16(data, offset + 2),
+            .left = readInt16(data, offset + 4),
+            .right = readInt16(data, offset + 6)};
+}
+
 } // namespace
 
 std::span<const std::byte> findMapLump(const WadFile& wad, std::string_view map, MapLump lump) {
@@ -154,20 +161,14 @@ std::vector<MapNode> readNodes(std::span<const std::byte> data) {
     std::vector<MapNode> nodes;
 
     for (std::size_t offset = 0; offset + kNodeSize <= data.size(); offset += kNodeSize) {
-        MapNode node{
+        nodes.push_back({
             .x = readInt16(data, offset),
             .y = readInt16(data, offset + 2),
             .dx = readInt16(data, offset + 4),
             .dy = readInt16(data, offset + 6),
+            .boxes = {readBox(data, offset + 8), readBox(data, offset + 16)},
             .children = {readUint16(data, offset + 24), readUint16(data, offset + 26)},
-        };
-
-        for (std::size_t i = 0; i < 4; ++i) {
-            node.boxes[0][i] = readInt16(data, offset + 8 + (i * 2));
-            node.boxes[1][i] = readInt16(data, offset + 16 + (i * 2));
-        }
-
-        nodes.push_back(node);
+        });
     }
 
     return nodes;

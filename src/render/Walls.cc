@@ -13,6 +13,7 @@
 #include "math/Fixed.h"
 #include "math/Tables.h"
 #include "play/Map.h"
+#include "render/Bsp.h"
 #include "render/ColumnClipper.h"
 #include "render/Draw.h"
 #include "render/Lights.h"
@@ -20,6 +21,7 @@
 #include "render/Textures.h"
 #include "render/View.h"
 #include "render/WallPieces.h"
+#include "wad/MapFormat.h"
 
 namespace doom::render {
 
@@ -243,11 +245,8 @@ void Walls::draw(const play::Map& map, std::span<const play::MapObject> objects)
     sprites_.clear();
     std::vector<bool> isSectorSeen(map.sectors.size()); // a sector can have several subsectors
 
-    for (const std::size_t number : map.bsp.nearToFar(view_->camera().x, view_->camera().y)) {
-        if (clipper_.isFull()) {
-            break;
-        }
-
+    // R_Subsector
+    const auto addSubSector = [&](std::size_t number) {
         const play::SubSector& subSector = map.subSectors.at(number);
 
         const play::Sector& sector = *subSector.sector;
@@ -268,15 +267,45 @@ void Walls::draw(const play::Map& map, std::span<const play::MapObject> objects)
         for (const play::Seg& seg : subSector.segs) {
             addSeg(seg, sector);
         }
-    }
+    };
+
+    map.bsp.walk(view_->camera().x, view_->camera().y, addSubSector,
+                 [this](const wad::MapBox& box) { return mayBeSeen(box); });
 
     planes_.draw();
     sprites_.draw(wallPieces_);
 }
 
-// R_AddLine, the last part
+bool Walls::mayBeSeen(const wad::MapBox& box) const {
+    const auto edges = edgesOf(box, view_->camera().x, view_->camera().y);
+
+    if (!edges) {
+        return true; // the camera is in it
+    }
+
+    const Angle start = view_->angleTo(edges->leftX, edges->leftY);
+    const Angle end = view_->angleTo(edges->rightX, edges->rightY);
+
+    if (start - end >= kAngle180) {
+        return true; // on its edge
+    }
+
+    const auto columns = view_->columnsBetween(start, end);
+
+    return columns && !clipper_.visibleParts(*columns).empty();
+}
+
+// R_AddLine
 void Walls::addSeg(const play::Seg& seg, const play::Sector& front) {
-    const auto columns = columnsOf(seg);
+    const Angle start = view_->angleTo(seg.start->x, seg.start->y);
+    const Angle end = view_->angleTo(seg.end->x, seg.end->y);
+
+    // Seen from its front, a seg goes from left to right
+    if (start - end >= kAngle180) {
+        return;
+    }
+
+    const auto columns = view_->columnsBetween(start, end);
 
     if (!columns) {
         return;
@@ -291,49 +320,6 @@ void Walls::addSeg(const play::Seg& seg, const play::Sector& front) {
     if (isSolid(seg, front)) {
         clipper_.cover(*columns);
     }
-}
-
-// R_AddLine, the first part
-std::optional<ColumnRange> Walls::columnsOf(const play::Seg& seg) const {
-    const Angle edge = view_->angleOf(0); // the left edge of the view, 45 degrees
-    const Angle start = view_->angleTo(seg.start->x, seg.start->y);
-    const Angle end = view_->angleTo(seg.end->x, seg.end->y);
-
-    // Seen from its front, a seg goes from left to right
-    const Angle span = start - end;
-
-    if (span >= kAngle180) {
-        return std::nullopt;
-    }
-
-    // From the center of the view, and cut at its edges
-    Angle left = start - view_->camera().angle;
-    Angle right = end - view_->camera().angle;
-
-    if (left + edge > edge + edge) {
-        if (left - edge >= span) {
-            return std::nullopt;
-        }
-
-        left = edge;
-    }
-
-    if (edge - right > edge + edge) {
-        if (-edge - right >= span) {
-            return std::nullopt;
-        }
-
-        right = -edge;
-    }
-
-    const int first = view_->columnAt(left);
-    const int last = view_->columnAt(right) - 1;
-
-    if (first > last) {
-        return std::nullopt; // between two columns
-    }
-
-    return ColumnRange{.first = first, .last = last};
 }
 
 // R_StoreWallRange and R_RenderSegLoop
