@@ -27,6 +27,8 @@ struct Line;
 
 struct MapObject;
 
+class Thinker;
+
 // Its heights change during the game: doors are ceilings that go up.
 struct Sector {
     math::Fixed floorHeight;
@@ -38,6 +40,7 @@ struct Sector {
     int tag = 0;
     std::vector<Line*> lines;        // the ones that have it at one side or at both
     std::vector<MapObject*> objects; // the things that are in it, in the order they came (thinglist)
+    Thinker* mover = nullptr;        // the door or the lift that is moving it, or null if it is still (specialdata)
 };
 
 struct Side {

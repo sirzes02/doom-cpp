@@ -3,8 +3,11 @@
 #include "play/Specials.h"
 
 #include <algorithm>
+#include <cstdint>
+#include <limits>
 
 #include "math/Fixed.h"
+#include "play/Doors.h"
 #include "play/Level.h"
 #include "play/Lights.h"
 #include "play/Map.h"
@@ -26,6 +29,18 @@ int lowestLightAround(const Sector& sector) {
     for (const Line* line : sector.lines) {
         if (const Sector* other = sectorAcross(*line, sector)) {
             lowest = std::min(lowest, other->lightLevel);
+        }
+    }
+
+    return lowest;
+}
+
+math::Fixed lowestCeilingAround(const Sector& sector) {
+    auto lowest = math::Fixed::fromRaw(std::numeric_limits<std::int32_t>::max());
+
+    for (const Line* line : sector.lines) {
+        if (const Sector* other = sectorAcross(*line, sector)) {
+            lowest = std::min(lowest, other->ceilingHeight);
         }
     }
 
@@ -55,16 +70,22 @@ void spawnSpecials(Level& level) {
         case 8:
             spawnGlow(level, sector);
             break;
+        case 10:
+            closeLater(level, sector);
+            break;
         case 12:
             spawnStrobe(level, sector, kSlowDark, StrobeStart::Together);
             break;
         case 13:
             spawnStrobe(level, sector, kFastDark, StrobeStart::Together);
             break;
+        case 14:
+            openLater(level, sector);
+            break;
         case 17:
             spawnFireFlicker(level, sector);
             break;
-        default: // 9 is a secret, 10 and 14 are doors. The rest act on the player who is in them
+        default: // 9 is a secret. The rest act on the player who is in them
             break;
         }
     }

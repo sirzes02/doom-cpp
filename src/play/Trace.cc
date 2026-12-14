@@ -161,7 +161,7 @@ std::vector<LineHit> linesOnPath(const BlockMap& blocks, Fixed startX, Fixed sta
     std::vector<LineHit> hits;
 
     visitBlocks(blocks, path, [&](int column, int row) {
-        for (const Line* line : blocks.linesAt(column, row)) {
+        for (Line* line : blocks.linesAt(column, row)) {
             // It may be in several blocks
             if (!isCrossed(*line, path) || std::ranges::find(hits, line, &LineHit::line) != hits.end()) {
                 continue;

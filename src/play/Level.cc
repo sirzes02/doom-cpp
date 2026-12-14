@@ -71,7 +71,7 @@ Player& Level::player() {
 
 void Level::update() {
     if (player_.object != nullptr) {
-        think(player_, tic);
+        think(player_, *this);
     }
 
     thinkers.run(*this);

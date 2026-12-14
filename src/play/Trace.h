@@ -13,7 +13,7 @@ namespace doom::play {
 // A line of the map that a path crosses (intercept_t).
 struct LineHit {
     math::Fixed fraction; // in which part of the path, from 0 to 1
-    const Line* line = nullptr;
+    Line* line = nullptr;
 };
 
 // The lines that are crossed when going straight from one point to another, the nearest first (P_PathTraverse). The

@@ -26,6 +26,7 @@ constexpr app::Key kRun = app::kKeyRightShift;
 constexpr app::Key kStrafe = app::kKeyRightAlt; // the arrows move it to the sides, and do not turn it
 constexpr app::Key kStrafeLeft = ',';
 constexpr app::Key kStrafeRight = '.';
+constexpr app::Key kUse = ' ';
 
 // 1, -1 or 0 if there is none, or both
 int direction(const app::Keyboard& keyboard, app::Key positive, app::Key negative) {
@@ -52,7 +53,8 @@ play::TicCommand Controls::read(const app::Keyboard& keyboard) {
     // Not more than running forward (MAXPLMOVE), with the two ways of going to a side at once
     return {.forward = static_cast<std::int8_t>(forward),
             .side = static_cast<std::int8_t>(std::clamp(side, -kForward[1], kForward[1])),
-            .turn = static_cast<std::int16_t>(strafes ? 0 : -arrows * turn)};
+            .turn = static_cast<std::int16_t>(strafes ? 0 : -arrows * turn),
+            .use = keyboard.isDown(kUse)};
 }
 
 } // namespace doom::game

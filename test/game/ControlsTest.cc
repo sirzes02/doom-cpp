@@ -37,6 +37,11 @@ TEST_CASE("Controls walks and runs", "[game]") {
     CHECK(read({doom::app::kKeyUpArrow, doom::app::kKeyDownArrow}).forward == 0);
 }
 
+TEST_CASE("Controls uses things with the space bar", "[game]") {
+    CHECK_FALSE(read({}).use);
+    CHECK(read({' '}).use);
+}
+
 TEST_CASE("Controls turns slowly at the start", "[game]") {
     Controls controls;
     const Keyboard left = holding({doom::app::kKeyLeftArrow});

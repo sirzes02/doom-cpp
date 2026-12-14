@@ -9,7 +9,9 @@
 #include "math/Fixed.h"
 #include "math/Tables.h"
 #include "play/InfoIds.h"
+#include "play/Level.h"
 #include "play/MapObject.h"
+#include "play/Use.h"
 
 namespace doom::play {
 
@@ -95,12 +97,18 @@ void updateView(Player& player, int tic, bool isOnGround) {
 
 } // namespace
 
-void think(Player& player, int tic) {
+void think(Player& player, Level& level) {
     MapObject& object = *player.object;
     const bool isOnGround = object.z <= object.floorZ;
 
     obey(player.command, object, isOnGround);
-    updateView(player, tic, isOnGround);
+    updateView(player, level.tic, isOnGround);
+
+    if (player.command.use && !player.wasUsing) {
+        use(level, object);
+    }
+
+    player.wasUsing = player.command.use;
 }
 
 } // namespace doom::play
