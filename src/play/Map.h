@@ -22,6 +22,8 @@ struct Vertex {
     math::Fixed y;
 };
 
+struct Line;
+
 // Its heights change during the game: doors are ceilings that go up.
 struct Sector {
     math::Fixed floorHeight;
@@ -31,6 +33,7 @@ struct Sector {
     int lightLevel = 0;
     int special = 0;
     int tag = 0;
+    std::vector<Line*> lines; // the ones that have it at one side or at both
 };
 
 struct Side {

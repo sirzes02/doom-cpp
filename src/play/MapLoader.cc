@@ -69,6 +69,22 @@ SubSector makeSubSector(const Map& map, const wad::MapSubSector& stored) {
     return {.sector = map.segs[first].frontSector, .segs = std::span(map.segs).subspan(first, stored.segCount)};
 }
 
+// Tells each sector which lines it has (P_GroupLines)
+void groupLines(Map& map) {
+    for (Line& line : map.lines) {
+        Sector* front = line.front != nullptr ? line.front->sector : nullptr;
+        Sector* back = line.back != nullptr ? line.back->sector : nullptr;
+
+        if (front != nullptr) {
+            front->lines.push_back(&line);
+        }
+
+        if (back != nullptr && back != front) {
+            back->lines.push_back(&line);
+        }
+    }
+}
+
 } // namespace
 
 Map loadMap(const wad::WadFile& wad, std::string_view name) {
@@ -90,6 +106,7 @@ Map loadMap(const wad::WadFile& wad, std::string_view name) {
             .lightLevel = sector.lightLevel,
             .special = sector.special,
             .tag = sector.tag,
+            .lines = {},
         });
     }
 
@@ -115,6 +132,8 @@ Map loadMap(const wad::WadFile& wad, std::string_view name) {
             .back = sideAt(map.sides, line.sides[1]),
         });
     }
+
+    groupLines(map);
 
     for (const auto& seg : wad::readSegs(read(MapLump::Segs))) {
         map.segs.push_back(makeSeg(map, seg));

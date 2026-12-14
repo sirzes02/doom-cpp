@@ -56,6 +56,16 @@ TEST_CASE("loadMap joins lines and segs with their sides and sectors", "[play]")
     CHECK(map.segs[2].backSector->floorPicture == "FLOOR4_8");
 }
 
+TEST_CASE("loadMap tells each sector its lines", "[play]") {
+    const auto map = loadMap(WadFile(makeTwoRooms()), "E1M1");
+    REQUIRE(map.sectors[0].lines.size() == 2);
+    CHECK(map.sectors[0].lines[0] == &map.lines.front());
+    CHECK(map.sectors[0].lines[1] == &map.lines[1]); // the step is in both
+    REQUIRE(map.sectors[1].lines.size() == 2);
+    CHECK(map.sectors[1].lines[0] == &map.lines[1]);
+    CHECK(map.sectors[1].lines[1] == &map.lines[2]);
+}
+
 TEST_CASE("Map finds the sector of a point, also after moving the map", "[play]") {
     auto loaded = loadMap(WadFile(makeTwoRooms()), "E1M1");
     const auto map = std::move(loaded);

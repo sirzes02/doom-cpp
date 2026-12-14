@@ -20,8 +20,8 @@
 #include "app/TicCounter.h"
 #include "app/Version.h"
 #include "math/Fixed.h"
-#include "math/Random.h"
 #include "platform/Window.h"
+#include "play/Level.h"
 #include "play/Map.h"
 #include "play/MapLoader.h"
 #include "play/MapObject.h"
@@ -103,14 +103,13 @@ doom::video::Screen drawPatch(const doom::wad::WadFile& wad, std::string_view na
 }
 
 // What is seen from a place of the map, with the eyes at the height of the player's (VIEWHEIGHT)
-doom::video::Screen drawView(const doom::play::Map& map, std::span<const doom::play::MapObject> objects,
-                             const doom::render::Graphics& graphics, doom::render::View& view,
-                             const doom::app::FreeWalk& walk) {
+doom::video::Screen drawView(const doom::play::Level& level, const doom::render::Graphics& graphics,
+                             doom::render::View& view, const doom::app::FreeWalk& walk) {
     constexpr auto kEyes = doom::math::Fixed::fromInt(41);
-    const auto floor = map.sectorAt(walk.x(), walk.y()).floorHeight;
+    const auto floor = level.map.sectorAt(walk.x(), walk.y()).floorHeight;
     view.setCamera({.x = walk.x(), .y = walk.y(), .z = floor + kEyes, .angle = walk.angle()});
     doom::video::Screen screen;
-    doom::render::Walls(view, graphics, screen).draw(map, objects);
+    doom::render::Walls(view, graphics, screen).draw(level.map, level.objects);
 
     return screen;
 }
@@ -128,16 +127,14 @@ void run(const doom::wad::WadFile& wad, const doom::video::Palette& palette) {
     using doom::app::EventType;
 
     const auto title = drawPatch(wad, "TITLEPIC");
-    const auto map = doom::play::loadMap(wad, "E1M1");
-    doom::math::Random random; // P_Random: the numbers of the simulation
-    auto objects = doom::play::spawnObjects(map, random);
+    doom::play::Level level(doom::play::loadMap(wad, "E1M1"));
     const doom::render::Graphics graphics(wad);
 
     doom::platform::Window window("DOOM");
     window.setPalette(palette);
 
     doom::app::Keyboard keyboard;
-    doom::app::FreeWalk walk = walkFromStart(map);
+    doom::app::FreeWalk walk = walkFromStart(level.map);
     doom::render::View view;
     doom::app::TicCounter tics;
     const auto start = std::chrono::steady_clock::now();
@@ -162,11 +159,11 @@ void run(const doom::wad::WadFile& wad, const doom::video::Palette& palette) {
         for (int left = tics.advanceTo(std::chrono::duration_cast<std::chrono::microseconds>(time)); left > 0; --left) {
             if (!onTitle) {
                 walk.update(keyboard);
-                doom::play::update(objects);
+                level.update();
             }
         }
 
-        window.show(onTitle ? title : drawView(map, objects, graphics, view, walk));
+        window.show(onTitle ? title : drawView(level, graphics, view, walk));
     }
 }
 

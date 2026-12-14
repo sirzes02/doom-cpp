@@ -57,8 +57,8 @@ At the end: walking through E1M1 in 3D, without collisions.
 
 At the end: the game can be played.
 
-- [ ] `info` → `src/play/Info`: states and kinds of things
-- [ ] `d_think.h`, `p_tick` → `src/play/Thinker`
+- [x] `info` → `src/play/Info`: states and kinds of things
+- [x] `d_think.h`, `p_tick` → `src/play/Thinker`, `src/play/Level`
 - [ ] `d_ticcmd.h`, `d_player.h`, `d_items` → `src/play/Player`
 - [ ] `p_local.h`, `p_mobj` → `src/play/MapObject`
 - [ ] `p_maputl`, `p_map`, `p_sight` → `src/play/`: movement, collisions and line of sight
