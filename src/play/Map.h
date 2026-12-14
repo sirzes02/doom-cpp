@@ -43,6 +43,11 @@ struct Side {
 };
 
 struct Line {
+    // Flags that say where the textures of a wall start, so that they match the ones next to it (ML_DONTPEGTOP and
+    // ML_DONTPEGBOTTOM)
+    static constexpr std::uint16_t kUpperFromTop = 8;
+    static constexpr std::uint16_t kLowerFromBottom = 16;
+
     const Vertex* start = nullptr;
     const Vertex* end = nullptr;
     std::uint16_t flags = 0;

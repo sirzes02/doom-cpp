@@ -24,6 +24,7 @@
 #include "platform/Window.h"
 #include "play/Map.h"
 #include "play/MapLoader.h"
+#include "render/Textures.h"
 #include "render/View.h"
 #include "render/Walls.h"
 #include "video/Palette.h"
@@ -109,12 +110,13 @@ doom::video::Screen drawPatch(const doom::wad::WadFile& wad, std::string_view na
 }
 
 // What is seen from a place of the map, with the eyes at the height of the player's (VIEWHEIGHT)
-doom::video::Screen drawView(const doom::play::Map& map, doom::render::View& view, const doom::app::FreeWalk& walk) {
+doom::video::Screen drawView(const doom::play::Map& map, const doom::render::Textures& textures,
+                             doom::render::View& view, const doom::app::FreeWalk& walk) {
     constexpr auto kEyes = doom::math::Fixed::fromInt(41);
     const auto floor = map.sectorAt(walk.x(), walk.y()).floorHeight;
     view.setCamera({.x = walk.x(), .y = walk.y(), .z = floor + kEyes, .angle = walk.angle()});
     doom::video::Screen screen;
-    doom::render::Walls(view, screen).draw(map);
+    doom::render::Walls(view, textures, screen).draw(map);
 
     return screen;
 }
@@ -134,6 +136,7 @@ void run(const doom::wad::WadFile& wad, const doom::video::Palette& palette) {
     using doom::app::EventType;
     const auto title = drawPatch(wad, "TITLEPIC");
     const auto map = doom::play::loadMap(wad, "E1M1");
+    const doom::render::Textures textures(wad);
 
     doom::platform::Window window("DOOM");
     window.setPalette(palette);
@@ -167,7 +170,7 @@ void run(const doom::wad::WadFile& wad, const doom::video::Palette& palette) {
             }
         }
 
-        window.show(onTitle ? title : drawView(map, view, walk));
+        window.show(onTitle ? title : drawView(map, textures, view, walk));
     }
 }
 

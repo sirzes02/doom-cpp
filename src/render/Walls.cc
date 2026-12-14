@@ -13,6 +13,8 @@
 #include "math/Tables.h"
 #include "play/Map.h"
 #include "render/ColumnClipper.h"
+#include "render/Draw.h"
+#include "render/Textures.h"
 #include "render/View.h"
 
 namespace doom::render {
@@ -32,7 +34,6 @@ constexpr int kFixedToRow = Fixed::kFractionBits - kRowBits;
 
 constexpr std::uint8_t kSkyColor = 195; // light blue
 constexpr std::string_view kSky = "F_SKY1";
-constexpr std::string_view kNoTexture = "-";
 
 // The wall of a closed door is two sided, but there is no space between its floor and its ceiling
 bool isSolid(const play::Seg& seg, const play::Sector& front) {
@@ -47,20 +48,6 @@ int lightOf(const play::Sector& sector) {
 
 bool hasSky(const play::Sector& sector) {
     return sector.ceilingPicture == kSky;
-}
-
-// A gray for the light of the sector. Like in the original, walls that go from east to west are a bit darker and those
-// from north to south a bit lighter, so that corners can be seen
-std::uint8_t wallColor(const play::Seg& seg, const play::Sector& front) {
-    int light = front.lightLevel / 16;
-
-    if (seg.start->y == seg.end->y) {
-        --light;
-    } else if (seg.start->x == seg.end->x) {
-        ++light;
-    }
-
-    return static_cast<std::uint8_t>(110 - (2 * std::clamp(light, 0, 15))); // the grays go from 80 to 111, the darkest
 }
 
 std::uint8_t floorColor(const play::Sector& sector) {
@@ -108,46 +95,79 @@ struct Edge {
     void next() { row += step; }
 };
 
+// One of the three pieces of wall a seg can have. Without texture, it is not drawn
+struct Tier {
+    const Texture* texture = nullptr;
+    Fixed textureTop; // where the first row of the texture goes
+};
+
 // What has to be drawn of a seg, with its heights measured from the camera
 struct Parts {
     Fixed top;    // the ceiling in front (worldtop)
     Fixed bottom; // the floor in front (worldbottom)
     Fixed high;   // the ceiling behind (worldhigh)
     Fixed low;    // the floor behind (worldlow)
-    bool hasMiddle = false;
-    bool hasUpper = false;
-    bool hasLower = false;
+    Tier middle;
+    Tier upper;
+    Tier lower;
     // If the ceiling and the floor in front end at this line
     bool marksCeiling = true;
     bool marksFloor = true;
 };
 
+// The part of partsOf for a line with two sides
+void addOpening(Parts& parts, const play::Seg& seg, const play::Sector& front, Fixed eyes, const Textures& textures) {
+    const play::Sector& back = *seg.backSector;
+    const play::Side& side = *seg.side;
+    parts.high = back.ceilingHeight - eyes;
+    parts.low = back.floorHeight - eyes;
+
+    // Outdoors, the sky goes on behind a lower ceiling instead of showing a wall
+    if (hasSky(front) && hasSky(back)) {
+        parts.top = parts.high;
+    }
+
+    if (parts.high < parts.top) {
+        parts.upper.texture = textures.find(side.topTexture);
+        // It normally starts from below, so that it moves with the ceiling behind: a door
+        if ((seg.line->flags & play::Line::kUpperFromTop) != 0) {
+            parts.upper.textureTop = parts.top;
+        } else if (parts.upper.texture != nullptr) {
+            parts.upper.textureTop = parts.high + parts.upper.texture->height();
+        }
+    }
+    if (parts.low > parts.bottom) {
+        parts.lower.texture = textures.find(side.bottomTexture);
+        // From the ceiling in front, to go on with the wall next to it
+        const bool isFromBottom = (seg.line->flags & play::Line::kLowerFromBottom) != 0;
+        parts.lower.textureTop = isFromBottom ? parts.top : parts.low;
+    }
+
+    const bool isOtherLight = back.lightLevel != front.lightLevel;
+    const bool isClosed = isSolid(seg, front);
+    parts.marksCeiling =
+        parts.high != parts.top || back.ceilingPicture != front.ceilingPicture || isOtherLight || isClosed;
+    parts.marksFloor = parts.low != parts.bottom || back.floorPicture != front.floorPicture || isOtherLight || isClosed;
+}
+
 // The decisions of R_StoreWallRange
-Parts partsOf(const play::Seg& seg, const play::Sector& front, Fixed eyes) {
+Parts partsOf(const play::Seg& seg, const play::Sector& front, Fixed eyes, const Textures& textures) {
     Parts parts;
     parts.top = front.ceilingHeight - eyes;
     parts.bottom = front.floorHeight - eyes;
 
-    if (seg.backSector == nullptr) {
-        parts.hasMiddle = seg.side->middleTexture != kNoTexture;
+    if (seg.backSector != nullptr) {
+        addOpening(parts, seg, front, eyes, textures);
     } else {
-        const play::Sector& back = *seg.backSector;
-        parts.high = back.ceilingHeight - eyes;
-        parts.low = back.floorHeight - eyes;
-
-        // Outdoors, the sky goes on behind a lower ceiling instead of showing a wall
-        if (hasSky(front) && hasSky(back)) {
-            parts.top = parts.high;
+        parts.middle.texture = textures.find(seg.side->middleTexture);
+        parts.middle.textureTop = parts.top;
+        if (parts.middle.texture != nullptr && (seg.line->flags & play::Line::kLowerFromBottom) != 0) {
+            parts.middle.textureTop = parts.bottom + parts.middle.texture->height();
         }
+    }
 
-        parts.hasUpper = parts.high < parts.top && seg.side->topTexture != kNoTexture;
-        parts.hasLower = parts.low > parts.bottom && seg.side->bottomTexture != kNoTexture;
-        const bool isOtherLight = back.lightLevel != front.lightLevel;
-        const bool isClosed = isSolid(seg, front);
-        parts.marksCeiling =
-            parts.high != parts.top || back.ceilingPicture != front.ceilingPicture || isOtherLight || isClosed;
-        parts.marksFloor =
-            parts.low != parts.bottom || back.floorPicture != front.floorPicture || isOtherLight || isClosed;
+    for (Tier* tier : {&parts.middle, &parts.upper, &parts.lower}) {
+        tier->textureTop = tier->textureTop + seg.side->rowOffset;
     }
 
     // A floor above the eyes cannot be seen, and neither can a ceiling below them
@@ -160,6 +180,19 @@ Parts partsOf(const play::Seg& seg, const play::Sector& front, Fixed eyes) {
     }
 
     return parts;
+}
+
+// The column of the texture that is seen in a direction, measured from the one that goes straight to the wall.
+// `offset` is the column in that one and `distance` how far it is
+int textureColumn(Angle direction, Fixed distance, Fixed offset) {
+    // Along the wall, and past its end. The original reads outside its table here
+    if (direction + kAngle90 >= kAngle180) {
+        return offset.toInt();
+    }
+
+    // The subtraction may not fit in 32 bits. Only the lowest ones matter: the texture is repeated
+    const std::int64_t column = std::int64_t{offset.raw()} - (math::tangent(direction) * distance).raw();
+    return static_cast<int>(column >> Fixed::kFractionBits);
 }
 
 } // namespace
@@ -247,17 +280,17 @@ std::optional<ColumnRange> Walls::columnsOf(const play::Seg& seg) const {
 void Walls::drawRange(const play::Seg& seg, const play::Sector& front, ColumnRange range) {
     // How far the line of the wall is, measured straight towards it
     const Angle normal = seg.angle + kAngle90;
-    Angle offset = normal - view_->angleTo(seg.start->x, seg.start->y);
+    const Angle toStart = normal - view_->angleTo(seg.start->x, seg.start->y);
+    const Angle offset = std::min(toStart > kAngle180 ? -toStart : toStart, kAngle90);
+    const Fixed startDistance = view_->distanceTo(seg.start->x, seg.start->y);
+    const Fixed distance = startDistance * math::sine(kAngle90 - offset);
 
-    if (offset > kAngle180) {
-        offset = -offset;
-    }
-
-    offset = std::min(offset, kAngle90);
-    const Fixed distance = view_->distanceTo(seg.start->x, seg.start->y) * math::sine(kAngle90 - offset);
+    // How far along the wall is the point in front of the camera: the column of the texture there
+    const Fixed alongWall = startDistance * math::sine(offset);
+    const Fixed textureOffset = (toStart < kAngle180 ? -alongWall : alongWall) + seg.side->textureOffset + seg.offset;
 
     // The exact scale at both ends. In between it grows by the same amount in each column: no more divisions
-    const Fixed scale = scaleAt(*view_, view_->angleOf(range.first), normal, distance);
+    Fixed scale = scaleAt(*view_, view_->angleOf(range.first), normal, distance);
     Fixed step;
 
     if (range.last > range.first) {
@@ -265,12 +298,11 @@ void Walls::drawRange(const play::Seg& seg, const play::Sector& front, ColumnRan
         step = Fixed::fromRaw((lastScale - scale).raw() / (range.last - range.first));
     }
 
-    const Parts parts = partsOf(seg, front, view_->camera().z);
+    const Parts parts = partsOf(seg, front, view_->camera().z, *textures_);
     Edge top(parts.top, scale, step);
     Edge bottom(parts.bottom, scale, step);
     Edge high(parts.high, scale, step);
     Edge low(parts.low, scale, step);
-    const std::uint8_t color = wallColor(seg, front);
 
     for (int x = range.first; x <= range.last; ++x) {
         RowRange& open = open_[static_cast<std::size_t>(x)];
@@ -285,27 +317,34 @@ void Walls::drawRange(const play::Seg& seg, const play::Sector& front, ColumnRan
             screen_->fillColumn(x, std::max(last + 1, open.first), open.last, floorColor(front));
         }
 
-        if (parts.hasMiddle) {
-            screen_->fillColumn(x, first, last, color);
+        const int column = textureColumn(view_->camera().angle + view_->angleOf(x) - normal, distance, textureOffset);
+        const auto drawTier = [&](const Tier& tier, int firstRow, int lastRow) {
+            drawColumn(*screen_, x, firstRow, lastRow,
+                       {.pixels = tier.texture->column(column), .top = tier.textureTop, .scale = scale});
+        };
+
+        if (parts.middle.texture != nullptr) {
+            drawTier(parts.middle, first, last);
         }
 
         // What is farther away can only be seen between the upper wall and the step
-        if (parts.hasUpper) {
+        if (parts.upper.texture != nullptr) {
             const int end = std::min(high.rowOver(), open.last);
-            screen_->fillColumn(x, first, end, color);
+            drawTier(parts.upper, first, end);
             open.first = std::max(first, end + 1);
         } else if (parts.marksCeiling) {
             open.first = first;
         }
 
-        if (parts.hasLower) {
+        if (parts.lower.texture != nullptr) {
             const int start = std::max(low.rowUnder(), open.first);
-            screen_->fillColumn(x, start, last, color);
+            drawTier(parts.lower, start, last);
             open.last = std::min(last, start - 1);
         } else if (parts.marksFloor) {
             open.last = last;
         }
 
+        scale = scale + step;
         top.next();
         bottom.next();
         high.next();

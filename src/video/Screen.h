@@ -28,6 +28,7 @@ public:
 
     // Row by row, from the top left corner.
     std::span<const std::uint8_t> pixels() const { return pixels_; }
+    std::span<std::uint8_t> pixels() { return pixels_; }
 
     // Draws a patch over what there is (V_DrawPatch). One that does not fit entirely is ignored, like in the original.
     // Throws std::out_of_range if the patch is damaged.
