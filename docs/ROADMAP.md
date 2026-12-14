@@ -36,8 +36,8 @@ At the end: the title screen saved as an image file.
 At the end: the title screen in a window. Adds SDL3 to the `Brewfile`.
 
 - [x] `i_video` → `src/platform/Window`
-- [ ] `i_system`, `i_main` → `src/platform/System`, `main.cc`
-- [ ] `d_event.h` → `src/app/Event`
+- [x] `i_system`, `i_main` → `src/app/TicCounter`, `main.cc`: the standard library does the rest
+- [x] `d_event.h` → `src/app/Event`, `src/app/Keyboard`: the mouse comes with the player, in phase 6
 
 ## Phase 5: the renderer
 

@@ -44,7 +44,6 @@ if(DOOM_COVERAGE)
     add_link_options(-fprofile-instr-generate)
 endif()
 
-# Everything but main.cc, shared by the game and the tests. CONFIGURE_DEPENDS: a new file is picked up by the next build.
 find_package(SDL3 3.4 CONFIG REQUIRED)
 
 # The game without window, input or sound, shared by the program and the tests. CONFIGURE_DEPENDS: a new file is picked

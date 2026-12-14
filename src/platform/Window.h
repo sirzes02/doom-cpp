@@ -4,7 +4,9 @@
 
 #include <memory>
 #include <string>
+#include <vector>
 
+#include "app/Event.h"
 #include "video/Palette.h"
 #include "video/Screen.h"
 
@@ -46,8 +48,8 @@ public:
     // Shows a screen in the whole window (I_FinishUpdate).
     void show(const doom::video::Screen& screen);
 
-    // Attends to what has happened since the last call (I_StartTic). False when the window has to be closed.
-    bool processEvents();
+    // What the player has done since the last call (I_StartTic).
+    std::vector<app::Event> takeEvents();
 
 private:
     // They are destroyed from the last one to the first, so the order matters

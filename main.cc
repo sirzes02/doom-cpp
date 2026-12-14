@@ -1,3 +1,4 @@
+#include <chrono>
 #include <cstddef>
 #include <exception>
 #include <format>
@@ -10,8 +11,12 @@
 #include <string_view>
 
 #include "app/Arguments.h"
+#include "app/Event.h"
+#include "app/ImpWalk.h"
+#include "app/Keyboard.h"
 #include "app/MapSvg.h"
 #include "app/ScreenPpm.h"
+#include "app/TicCounter.h"
 #include "app/Version.h"
 #include "platform/Window.h"
 #include "video/Palette.h"
@@ -67,11 +72,49 @@ doom::video::Screen drawPatch(const doom::wad::WadFile& wad, std::string_view na
     return screen;
 }
 
-void showScreen(const doom::video::Screen& screen, const doom::video::Palette& palette) {
+// The title screen and, after Enter, an imp to walk with. Until Escape or the window is closed
+void run(const doom::wad::WadFile& wad, const doom::video::Palette& palette) {
+    using doom::app::EventType;
+    const auto title = drawPatch(wad, "TITLEPIC");
+    const auto background = drawPatch(wad, "WIMAP0");
+
     doom::platform::Window window("DOOM");
     window.setPalette(palette);
 
-    while (window.processEvents()) {
+    doom::app::Keyboard keyboard;
+    doom::app::ImpWalk imp;
+    doom::app::TicCounter tics;
+    const auto start = std::chrono::steady_clock::now();
+    bool onTitle = true;
+
+    while (true) {
+        for (const auto& event : window.takeEvents()) {
+            if (event.type == EventType::Quit ||
+                (event.type == EventType::KeyDown && event.key == doom::app::kKeyEscape)) {
+                return;
+            }
+
+            if (event.type == EventType::KeyDown && event.key == doom::app::kKeyEnter) {
+                onTitle = false;
+            }
+
+            keyboard.handle(event);
+        }
+
+        const auto time = std::chrono::steady_clock::now() - start;
+
+        for (int left = tics.advanceTo(std::chrono::duration_cast<std::chrono::microseconds>(time)); left > 0; --left) {
+            if (!onTitle) {
+                imp.update(keyboard);
+            }
+        }
+
+        auto screen = onTitle ? title : background;
+
+        if (!onTitle) {
+            screen.drawPatch(imp.x(), imp.y(), findLump(wad, imp.sprite()));
+        }
+
         window.show(screen);
     }
 }
@@ -97,7 +140,7 @@ int main(int argc, char* argv[]) {
             if (const auto patch = arguments.valueAfter("-patch")) {
                 writeFile(std::format("{}.ppm", *patch), doom::app::screenToPpm(drawPatch(wad, *patch), palette));
             } else {
-                showScreen(drawPatch(wad, "TITLEPIC"), palette);
+                run(wad, palette);
             }
         }
 

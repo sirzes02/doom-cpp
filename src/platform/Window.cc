@@ -6,9 +6,12 @@
 #include <cstddef>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 #include <SDL3/SDL.h>
 
+#include "app/Event.h"
+#include "platform/Keys.h"
 #include "video/Palette.h"
 #include "video/Screen.h"
 
@@ -98,21 +101,22 @@ void Window::show(const video::Screen& screen) {
 }
 
 // NOLINTNEXTLINE(readability-convert-member-functions-to-static): there are only events while the window exists
-bool Window::processEvents() {
+std::vector<app::Event> Window::takeEvents() {
+    std::vector<app::Event> events;
     SDL_Event event;
 
     while (SDL_PollEvent(&event)) {
         if (event.type == SDL_EVENT_QUIT) {
-            return false;
-        }
-
-        // Until there is a menu to quit from
-        if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_ESCAPE) {
-            return false;
+            events.push_back({.type = app::EventType::Quit});
+        } else if (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP) {
+            if (const auto key = toKey(event.key.key)) {
+                events.push_back(
+                    {.type = event.key.down ? app::EventType::KeyDown : app::EventType::KeyUp, .key = *key});
+            }
         }
     }
 
-    return true;
+    return events;
 }
 
 } // namespace doom::platform
