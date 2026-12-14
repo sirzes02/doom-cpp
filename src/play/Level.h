@@ -7,6 +7,7 @@
 #include "math/Random.h"
 #include "play/Map.h"
 #include "play/MapObject.h"
+#include "play/Player.h"
 #include "play/Thinker.h"
 
 namespace doom::play {
@@ -22,17 +23,24 @@ struct Level {
     // Puts in the map its things and its special sectors (P_SetupLevel).
     explicit Level(Map loaded);
 
+    // The body of the player has a pointer to it, so a level stays where it is
+    Level(const Level&) = delete;
+    Level& operator=(const Level&) = delete;
+    Level(Level&&) = delete;
+    Level& operator=(Level&&) = delete;
+    ~Level() = default;
+
     // Puts a thing in the map. From now on it thinks, and it can be seen and hit.
     MapObject& add(const MapObject& object);
 
-    // The thing that the player moves. Throws std::runtime_error if the map does not have it.
-    MapObject& player();
+    // The one who plays. Throws std::runtime_error if the map does not have a place for it.
+    Player& player();
 
     // One tic (P_Ticker).
     void update();
 
 private:
-    MapObject* player_ = nullptr;
+    Player player_;
 };
 
 } // namespace doom::play

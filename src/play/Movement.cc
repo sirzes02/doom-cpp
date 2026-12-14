@@ -142,6 +142,7 @@ bool tryMove(Map& map, MapObject& object, Fixed x, Fixed y) {
     object.ceilingZ = spot.ceiling;
     putInMap(map, object);
 
+    // Here the original also looks at the special lines that were crossed. They will come with the doors and the lifts
     return true;
 }
 

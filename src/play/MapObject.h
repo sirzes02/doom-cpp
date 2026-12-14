@@ -16,6 +16,8 @@
 
 namespace doom::play {
 
+struct Player;
+
 // A thing that is in the map (mobj_t): a monster, a barrel, a weapon to take... For now, only what is needed to see it.
 struct MapObject {
     math::Fixed x;
@@ -39,6 +41,13 @@ struct MapObject {
     // Between what it can be: with a foot on a step, its floor is not the one of its sector
     math::Fixed floorZ;
     math::Fixed ceilingZ;
+
+    // How much it moves in each tic
+    math::Fixed momentumX;
+    math::Fixed momentumY;
+    math::Fixed momentumZ;
+
+    Player* player = nullptr; // null if it is not the body of the player
 };
 
 // The direction a thing looks in. There are only 8: the degrees in between are lost.
@@ -55,8 +64,8 @@ std::vector<MapObject> spawnObjects(const Map& map, math::Random& random);
 // (P_SetMobjState).
 bool setState(MapObject& object, StateId id);
 
-// One tic of a thing. False if it has to disappear (P_MobjThinker). For now, it only goes through its states.
-bool update(MapObject& object);
+// One tic of a thing: it moves and goes through its states. False if it has to disappear (P_MobjThinker).
+bool update(Map& map, MapObject& object);
 
 // Tells the sector and the block where a thing is that they have it, so that it can be seen and hit
 // (P_SetThingPosition). It has to be at the same address until it is taken out.

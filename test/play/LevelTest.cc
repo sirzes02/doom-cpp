@@ -29,8 +29,8 @@ Map twoRooms() {
 TEST_CASE("Level starts with the things of the map", "[play]") {
     Level level(twoRooms());
     REQUIRE(level.map.sectors[0].objects.size() == 1);
-    CHECK(&level.player() == level.map.sectors[0].objects[0]);
-    CHECK(level.player().y == Fixed::fromInt(16));
+    CHECK(level.player().object == level.map.sectors[0].objects[0]);
+    CHECK(level.player().object->y == Fixed::fromInt(16));
 }
 
 TEST_CASE("Level needs a player to move it", "[play]") {

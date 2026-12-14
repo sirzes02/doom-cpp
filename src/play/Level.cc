@@ -9,6 +9,7 @@
 #include "play/InfoIds.h"
 #include "play/Map.h"
 #include "play/MapObject.h"
+#include "play/Player.h"
 #include "play/Specials.h"
 #include "play/Thinker.h"
 
@@ -25,7 +26,7 @@ public:
 
     void think(Level& level) override {
         // P_RemoveMobj
-        if (!play::update(object_)) {
+        if (!play::update(level.map, object_)) {
             takeFromMap(level.map, object_);
             remove();
         }
@@ -52,21 +53,27 @@ MapObject& Level::add(const MapObject& object) {
     putInMap(map, added);
 
     if (added.kind == ObjectKind::Player) {
-        player_ = &added;
+        added.player = &player_;
+        player_.object = &added;
+        player_.viewZ = added.z + player_.viewHeight; // until its first tic
     }
 
     return added;
 }
 
-MapObject& Level::player() {
-    if (player_ == nullptr) {
+Player& Level::player() {
+    if (player_.object == nullptr) {
         throw std::runtime_error("the map has no place for the player");
     }
 
-    return *player_;
+    return player_;
 }
 
 void Level::update() {
+    if (player_.object != nullptr) {
+        think(player_, tic);
+    }
+
     thinkers.run(*this);
     updateSpecials(*this);
     ++tic;

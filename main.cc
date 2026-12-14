@@ -13,12 +13,12 @@
 
 #include "app/Arguments.h"
 #include "app/Event.h"
-#include "app/FreeWalk.h"
 #include "app/Keyboard.h"
 #include "app/MapSvg.h"
 #include "app/ScreenPpm.h"
 #include "app/TicCounter.h"
 #include "app/Version.h"
+#include "game/Controls.h"
 #include "math/Fixed.h"
 #include "platform/Window.h"
 #include "play/Level.h"
@@ -102,12 +102,12 @@ doom::video::Screen drawPatch(const doom::wad::WadFile& wad, std::string_view na
     return screen;
 }
 
-// What is seen from a place of the map, with the eyes at the height of the player's (VIEWHEIGHT)
+// What the player sees
 doom::video::Screen drawView(doom::play::Level& level, const doom::render::Graphics& graphics,
                              doom::render::View& view) {
-    constexpr auto kEyes = doom::math::Fixed::fromInt(41);
-    const doom::play::MapObject& player = level.player();
-    view.setCamera({.x = player.x, .y = player.y, .z = player.z + kEyes, .angle = player.angle});
+    const doom::play::Player& player = level.player();
+    const auto& body = *player.object;
+    view.setCamera({.x = body.x, .y = body.y, .z = player.viewZ, .angle = body.angle});
     doom::video::Screen screen;
     doom::render::Walls(view, graphics, screen).draw(level.map);
 
@@ -126,6 +126,7 @@ void run(const doom::wad::WadFile& wad, const doom::video::Palette& palette) {
     window.setPalette(palette);
 
     doom::app::Keyboard keyboard;
+    doom::game::Controls controls;
     doom::render::View view;
     doom::app::TicCounter tics;
     const auto start = std::chrono::steady_clock::now();
@@ -149,7 +150,7 @@ void run(const doom::wad::WadFile& wad, const doom::video::Palette& palette) {
 
         for (int left = tics.advanceTo(std::chrono::duration_cast<std::chrono::microseconds>(time)); left > 0; --left) {
             if (!onTitle) {
-                doom::app::walk(level, keyboard);
+                level.player().command = controls.read(keyboard);
                 graphics.update(level.tic);
                 level.update();
             }

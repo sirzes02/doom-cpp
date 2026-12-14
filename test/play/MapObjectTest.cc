@@ -87,7 +87,7 @@ TEST_CASE("spawn hangs some things from the ceiling", "[play]") {
 }
 
 TEST_CASE("update goes through the states", "[play]") {
-    const Map map = twoRooms();
+    Map map = twoRooms();
     Random random;
     std::vector<MapObject> objects = {
         doom::play::spawn(ObjectKind::Troop, map, Fixed::fromInt(32), Fixed::fromInt(32), random),
@@ -96,7 +96,7 @@ TEST_CASE("update goes through the states", "[play]") {
     };
     const auto updateTimes = [&](int times) {
         for (int i = 0; i < times; ++i) {
-            std::erase_if(objects, [](MapObject& object) { return !doom::play::update(object); });
+            std::erase_if(objects, [&](MapObject& object) { return !doom::play::update(map, object); });
         }
     };
 

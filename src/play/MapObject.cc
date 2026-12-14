@@ -13,6 +13,7 @@
 #include "play/Info.h"
 #include "play/InfoIds.h"
 #include "play/Map.h"
+#include "play/Momentum.h"
 #include "wad/MapFormat.h"
 
 namespace doom::play {
@@ -127,7 +128,17 @@ bool setState(MapObject& object, StateId id) {
     return false;
 }
 
-bool update(MapObject& object) {
+bool update(Map& map, MapObject& object) {
+    using math::Fixed;
+
+    if (object.momentumX != Fixed{} || object.momentumY != Fixed{}) {
+        moveAcross(map, object);
+    }
+
+    if (object.z != object.floorZ || object.momentumZ != Fixed{}) {
+        moveUpOrDown(object);
+    }
+
     if (object.tics == State::kForever) {
         return true;
     }
