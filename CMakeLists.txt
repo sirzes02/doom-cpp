@@ -45,13 +45,24 @@ if(DOOM_COVERAGE)
 endif()
 
 # Everything but main.cc, shared by the game and the tests. CONFIGURE_DEPENDS: a new file is picked up by the next build.
+find_package(SDL3 3.4 CONFIG REQUIRED)
+
+# The game without window, input or sound, shared by the program and the tests. CONFIGURE_DEPENDS: a new file is picked
+# up by the next build.
 file(GLOB_RECURSE DOOM_SRC CONFIGURE_DEPENDS src/*.cc)
+list(FILTER DOOM_SRC EXCLUDE REGEX "/src/platform/")
 add_library(doom_core STATIC ${DOOM_SRC})
 target_include_directories(doom_core PUBLIC src)
 target_compile_options(doom_core PRIVATE ${DOOM_WARNING_FLAGS})
 
+# The only part that uses SDL
+file(GLOB_RECURSE DOOM_PLATFORM_SRC CONFIGURE_DEPENDS src/platform/*.cc)
+add_library(doom_platform STATIC ${DOOM_PLATFORM_SRC})
+target_link_libraries(doom_platform PUBLIC doom_core PRIVATE SDL3::SDL3)
+target_compile_options(doom_platform PRIVATE ${DOOM_WARNING_FLAGS})
+
 add_executable(${PROJECT_NAME} main.cc)
-target_link_libraries(${PROJECT_NAME} PRIVATE doom_core)
+target_link_libraries(${PROJECT_NAME} PRIVATE doom_platform)
 target_compile_options(${PROJECT_NAME} PRIVATE ${DOOM_WARNING_FLAGS})
 
 enable_testing()

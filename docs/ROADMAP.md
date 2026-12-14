@@ -35,7 +35,7 @@ At the end: the title screen saved as an image file.
 
 At the end: the title screen in a window. Adds SDL3 to the `Brewfile`.
 
-- [ ] `i_video` → `src/platform/Window`
+- [x] `i_video` → `src/platform/Window`
 - [ ] `i_system`, `i_main` → `src/platform/System`, `main.cc`
 - [ ] `d_event.h` → `src/app/Event`
 

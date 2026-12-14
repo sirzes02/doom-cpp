@@ -13,6 +13,7 @@
 #include "app/MapSvg.h"
 #include "app/ScreenPpm.h"
 #include "app/Version.h"
+#include "platform/Window.h"
 #include "video/Palette.h"
 #include "video/Screen.h"
 #include "wad/MapFormat.h"
@@ -53,8 +54,8 @@ std::span<const std::byte> findLump(const doom::wad::WadFile& wad, std::string_v
     return wad.data(wad.lumps()[*index]);
 }
 
-// Draws a picture of the WAD in the middle of the screen
-void drawPatch(const doom::wad::WadFile& wad, std::string_view name, std::size_t paletteIndex) {
+// A screen with a picture of the WAD in the middle
+doom::video::Screen drawPatch(const doom::wad::WadFile& wad, std::string_view name) {
     using doom::video::Screen;
     const auto patch = findLump(wad, name);
     const auto header = doom::video::readPatchHeader(patch);
@@ -63,8 +64,16 @@ void drawPatch(const doom::wad::WadFile& wad, std::string_view name, std::size_t
     screen.drawPatch(((Screen::kWidth - header.width) / 2) + header.left,
                      ((Screen::kHeight - header.height) / 2) + header.top, patch);
 
-    const auto palette = doom::video::readPalette(findLump(wad, "PLAYPAL"), paletteIndex);
-    writeFile(std::format("{}.ppm", name), doom::app::screenToPpm(screen, palette));
+    return screen;
+}
+
+void showScreen(const doom::video::Screen& screen, const doom::video::Palette& palette) {
+    doom::platform::Window window("DOOM");
+    window.setPalette(palette);
+
+    while (window.processEvents()) {
+        window.show(screen);
+    }
 }
 
 } // namespace
@@ -77,12 +86,19 @@ int main(int argc, char* argv[]) {
         // -iwad is not in the original, which looked for doom1.wad and others by itself. Later ports added it
         const auto path = arguments.valueAfter("-iwad").value_or("wads/doom1.wad");
         const auto wad = doom::wad::WadFile::open(path);
-        if (const auto map = arguments.valueAfter("-map")) {
-            drawMap(wad, *map);
-        } else if (const auto patch = arguments.valueAfter("-patch")) {
-            drawPatch(wad, *patch, std::stoul(std::string(arguments.valueAfter("-palette").value_or("0"))));
-        } else {
+        if (arguments.has("-lumps")) {
             listLump(wad);
+        } else if (const auto map = arguments.valueAfter("-map")) {
+            drawMap(wad, *map);
+        } else {
+            const auto paletteIndex = std::stoul(std::string(arguments.valueAfter("-palette").value_or("0")));
+            const auto palette = doom::video::readPalette(findLump(wad, "PLAYPAL"), paletteIndex);
+
+            if (const auto patch = arguments.valueAfter("-patch")) {
+                writeFile(std::format("{}.ppm", *patch), doom::app::screenToPpm(drawPatch(wad, *patch), palette));
+            } else {
+                showScreen(drawPatch(wad, "TITLEPIC"), palette);
+            }
         }
 
         return 0;
