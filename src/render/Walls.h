@@ -2,6 +2,7 @@
 // Copyright (C) 1993-1996 by id Software, Inc. Licensed under the GNU GPL v2 (see LICENSE).
 #pragma once
 
+#include <array>
 #include <optional>
 
 #include "play/Map.h"
@@ -9,8 +10,14 @@
 #include "video/Screen.h"
 
 namespace doom::render {
+// The rows of a column where something can still be drawn, both ends included. There are none if `first` is below
+// `last`
+struct RowRange {
+    int first = 0;
+    int last = View::kHeight - 1;
+};
 
-// Draws one picture of the map. For now only its solid walls, in gray, with a plain floor and ceiling.
+// Draws one picture of the map. For now with plain colors: gray walls, brown floors and ceilings, and a blue sky.
 class Walls {
 public:
     Walls(const View& view, video::Screen& screen) : view_(&view), screen_(&screen) {}
@@ -27,6 +34,9 @@ private:
     const View* view_;
     video::Screen* screen_;
     ColumnClipper clipper_;
+    // What the steps and upper walls leave free in each column (ceilingclip and floorclip, which hold the row before
+    // and the row after)
+    std::array<RowRange, View::kWidth> open_{};
 };
 
 } // namespace doom::render
