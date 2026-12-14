@@ -4,7 +4,6 @@
 
 #include <algorithm>
 #include <bit>
-#include <cctype>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -17,6 +16,7 @@
 #include "math/Fixed.h"
 #include "video/Screen.h"
 #include "wad/ByteOrder.h"
+#include "wad/Names.h"
 #include "wad/WadFile.h"
 
 namespace doom::render {
@@ -39,14 +39,6 @@ struct Piece {
     int width = 0;
     Bytes patch;
 };
-
-std::string toUpper(std::string_view text) {
-    std::string upper(text);
-    std::ranges::transform(upper, upper.begin(),
-                           [](unsigned char letter) { return static_cast<char>(std::toupper(letter)); });
-
-    return upper;
-}
 
 // What there is in `data` from `offset`, up to `size` bytes
 Bytes slice(Bytes data, std::size_t offset, std::size_t size) {
@@ -206,7 +198,7 @@ void Textures::addLump(const wad::WadFile& wad, std::string_view lump) {
         }
 
         // If a name is repeated, the first one counts
-        numbers_.try_emplace(toUpper(wad::readText(data, entry, kNameSize)), textures_.size());
+        numbers_.try_emplace(wad::toUpper(wad::readText(data, entry, kNameSize)), textures_.size());
         textures_.emplace_back(width, height, compose(width, height, pieces));
     }
 }
@@ -216,7 +208,7 @@ const Texture* Textures::find(std::string_view name) const {
         return nullptr;
     }
 
-    const auto found = numbers_.find(toUpper(name));
+    const auto found = numbers_.find(wad::toUpper(name));
 
     if (found == numbers_.end()) {
         throw std::runtime_error("texture not found: " + std::string(name));

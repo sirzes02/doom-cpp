@@ -57,9 +57,22 @@ inline std::string makeColorMap() {
     return bytes;
 }
 
-// A WAD with these patches, called P0, P1..., these textures and makeColorMap. The game never draws the first one
+// The name and the pixels of a flat, row by row
+struct NamedFlat {
+    std::string name;
+    std::string pixels;
+};
+
+// A flat of a single color
+inline NamedFlat plainFlat(std::string_view title, char color) {
+    return {.name = std::string(title), .pixels = std::string(std::size_t{64} * 64, color)};
+}
+
+// A WAD with these patches, called P0, P1..., these textures, makeColorMap and these flats. The game never draws the
+// first texture
 inline std::vector<std::byte> makeTextures(const std::vector<std::string>& patches,
-                                           const std::vector<std::string>& textures) {
+                                           const std::vector<std::string>& textures,
+                                           const std::vector<NamedFlat>& flats = {}) {
     std::vector<std::string> names;
     std::string patchNames = numbers({static_cast<int>(patches.size()), 0});
     for (std::size_t i = 0; i < patches.size(); ++i) {
@@ -81,6 +94,12 @@ inline std::vector<std::byte> makeTextures(const std::vector<std::string>& patch
     for (std::size_t i = 0; i < patches.size(); ++i) {
         lumps.emplace_back(names[i], patches[i]);
     }
+
+    lumps.emplace_back("F_START", "");
+    for (const NamedFlat& flat : flats) {
+        lumps.emplace_back(flat.name, flat.pixels);
+    }
+    lumps.emplace_back("F_END", "");
     return makeWad(lumps);
 }
 

@@ -6,7 +6,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
-#include <string_view>
 
 #include "math/Angle.h"
 #include "math/Fixed.h"
@@ -15,6 +14,7 @@
 #include "render/ColumnClipper.h"
 #include "render/Draw.h"
 #include "render/Lights.h"
+#include "render/Planes.h"
 #include "render/Textures.h"
 #include "render/View.h"
 
@@ -33,22 +33,14 @@ constexpr int kRowBits = 12;
 constexpr int kRowUnit = 1 << kRowBits;
 constexpr int kFixedToRow = Fixed::kFractionBits - kRowBits;
 
-constexpr std::uint8_t kSkyColor = 195; // light blue
-constexpr std::string_view kSky = "F_SKY1";
-
 // The wall of a closed door is two sided, but there is no space between its floor and its ceiling
 bool isSolid(const play::Seg& seg, const play::Sector& front) {
     const play::Sector* back = seg.backSector;
     return back == nullptr || back->ceilingHeight <= front.floorHeight || back->floorHeight >= front.ceilingHeight;
 }
 
-// From 0, dark, to 15
-int lightOf(const play::Sector& sector) {
-    return std::clamp(sector.lightLevel / 16, 0, 15);
-}
-
 bool hasSky(const play::Sector& sector) {
-    return sector.ceilingPicture == kSky;
+    return sector.ceilingPicture == kSkyFlat;
 }
 
 // The light of a wall. Those that go from east to west are a bit darker and those from north to south a bit lighter, so
@@ -65,14 +57,6 @@ int wallLight(const play::Seg& seg, const play::Sector& front) {
     }
 
     return light;
-}
-
-std::uint8_t floorColor(const play::Sector& sector) {
-    return static_cast<std::uint8_t>(79 - lightOf(sector)); // the browns go from 64 to 79, the darkest
-}
-
-std::uint8_t ceilingColor(const play::Sector& sector) {
-    return hasSky(sector) ? kSkyColor : static_cast<std::uint8_t>(143 - lightOf(sector)); // and others, from 128 to 143
 }
 
 // How large a wall is seen at a column (R_ScaleFromGlobalAngle): the projection divided by how far it is towards the
@@ -217,6 +201,7 @@ int textureColumn(Angle direction, Fixed distance, Fixed offset) {
 void Walls::draw(const play::Map& map) {
     clipper_ = ColumnClipper{};
     open_.fill(RowRange{});
+    planes_.clear();
 
     for (const std::size_t number : map.bsp.nearToFar(view_->camera().x, view_->camera().y)) {
         if (clipper_.isFull()) {
@@ -225,10 +210,16 @@ void Walls::draw(const play::Map& map) {
 
         const play::SubSector& subSector = map.subSectors.at(number);
 
+        const play::Sector& sector = *subSector.sector;
+        floorPlane_ = planes_.find(sector.floorHeight, sector.floorPicture, sector.lightLevel);
+        ceilingPlane_ = planes_.find(sector.ceilingHeight, sector.ceilingPicture, sector.lightLevel);
+
         for (const play::Seg& seg : subSector.segs) {
-            addSeg(seg, *subSector.sector);
+            addSeg(seg, sector);
         }
     }
+
+    planes_.draw();
 }
 
 // R_AddLine, the last part
@@ -317,6 +308,15 @@ void Walls::drawRange(const play::Seg& seg, const play::Sector& front, ColumnRan
 
     const Parts parts = partsOf(seg, front, view_->camera().z, graphics_->textures);
     const int light = wallLight(seg, front);
+
+    if (parts.marksCeiling) {
+        ceilingPlane_ = planes_.reserve(ceilingPlane_, range);
+    }
+
+    if (parts.marksFloor) {
+        floorPlane_ = planes_.reserve(floorPlane_, range);
+    }
+
     Edge top(parts.top, scale, step);
     Edge bottom(parts.bottom, scale, step);
     Edge high(parts.high, scale, step);
@@ -328,19 +328,24 @@ void Walls::drawRange(const play::Seg& seg, const play::Sector& front, ColumnRan
         const int last = std::min(bottom.rowOver(), open.last);
 
         if (parts.marksCeiling) {
-            screen_->fillColumn(x, open.first, std::min(first - 1, open.last), ceilingColor(front));
+            planes_.add(ceilingPlane_, x, {.first = open.first, .last = std::min(first - 1, open.last)});
         }
 
         if (parts.marksFloor) {
-            screen_->fillColumn(x, std::max(last + 1, open.first), open.last, floorColor(front));
+            planes_.add(floorPlane_, x, {.first = std::max(last + 1, open.first), .last = open.last});
         }
 
         const int column = textureColumn(view_->camera().angle + view_->angleOf(x) - normal, distance, textureOffset);
         const ColorMap colors = graphics_->lights.forWall(light, scale);
+        // The rows of the texture for each pixel: 1 / scale
+        const auto textureStep =
+            Fixed::fromRaw(static_cast<std::int32_t>(0xffffffffU / static_cast<std::uint32_t>(scale.raw())));
         const auto drawTier = [&](const Tier& tier, int firstRow, int lastRow) {
-            drawColumn(
-                *screen_, x, firstRow, lastRow,
-                {.pixels = tier.texture->column(column), .top = tier.textureTop, .scale = scale, .colors = colors});
+            drawColumn(*screen_, x, firstRow, lastRow,
+                       {.pixels = tier.texture->column(column),
+                        .top = tier.textureTop,
+                        .step = textureStep,
+                        .colors = colors});
         };
 
         if (parts.middle.texture != nullptr) {

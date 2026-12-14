@@ -2,28 +2,22 @@
 // Copyright (C) 1993-1996 by id Software, Inc. Licensed under the GNU GPL v2 (see LICENSE).
 #pragma once
 
-#include <array>
 #include <optional>
 
 #include "play/Map.h"
 #include "render/ColumnClipper.h"
 #include "render/Graphics.h"
+#include "render/Planes.h"
 #include "render/View.h"
 #include "video/Screen.h"
 
 namespace doom::render {
-// The rows of a column where something can still be drawn, both ends included. There are none if `first` is below
-// `last`
-struct RowRange {
-    int first = 0;
-    int last = View::kHeight - 1;
-};
 
-// Draws one picture of the map. For now its floors, ceilings and sky have plain colors.
+// Draws one picture of the map: its walls, and then the floors, ceilings and sky that can be seen between them.
 class Walls {
 public:
     Walls(const View& view, const Graphics& graphics, video::Screen& screen)
-        : view_(&view), graphics_(&graphics), screen_(&screen) {}
+        : view_(&view), graphics_(&graphics), screen_(&screen), planes_(view, graphics, screen) {}
 
     void draw(const play::Map& map);
 
@@ -41,6 +35,10 @@ private:
     // What the steps and upper walls leave free in each column (ceilingclip and floorclip, which hold the row before
     // and the row after)
     std::array<RowRange, View::kWidth> open_{};
+    Planes planes_;
+    // The planes of the sector that is being drawn
+    std::size_t floorPlane_ = 0;
+    std::size_t ceilingPlane_ = 0;
 };
 
 } // namespace doom::render

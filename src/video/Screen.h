@@ -34,10 +34,6 @@ public:
     // Throws std::out_of_range if the patch is damaged.
     void drawPatch(int x, int y, std::span<const std::byte> patch);
 
-    // Paints the rows from `top` to `bottom`, both included, of a column. Nothing if `top` is below `bottom`. They have
-    // to be inside the screen.
-    void fillColumn(int x, int top, int bottom, std::uint8_t color);
-
 private:
     void drawColumn(int x, int y, std::span<const std::byte> patch, std::size_t offset);
 

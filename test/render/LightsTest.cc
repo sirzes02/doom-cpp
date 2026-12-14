@@ -46,3 +46,15 @@ TEST_CASE("Lights needs its lump", "[render]") {
     CHECK_THROWS_AS(Lights(WadFile(makeWad({}))), std::runtime_error);
     CHECK_THROWS_AS(Lights(WadFile(makeWad({{"COLORMAP", "short"}}))), std::out_of_range);
 }
+
+TEST_CASE("Lights get darker on a floor that is farther away", "[render]") {
+    const Lights lights(WadFile(makeWad({{"COLORMAP", makeColorMap()}})));
+    const auto mapAt = [&](int distance) { return lights.forFloor(8, Fixed::fromInt(distance))[255]; };
+    CHECK(mapAt(0) == 0);
+    CHECK(mapAt(100) == 17); // up to 112 units: a scale of 160 / 112, 22 steps
+    CHECK(mapAt(111) == 17);
+    CHECK(mapAt(112) == 18); // up to 128
+    CHECK(mapAt(3000) == 28);
+    CHECK(mapAt(-1) == 28); // one that did not fit
+    CHECK(lights.full()[255] == 0);
+}

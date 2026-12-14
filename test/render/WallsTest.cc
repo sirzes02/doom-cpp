@@ -28,6 +28,7 @@ using doom::testsupport::makePatch;
 using doom::testsupport::makeTexture;
 using doom::testsupport::makeTextures;
 using doom::testsupport::place;
+using doom::testsupport::plainFlat;
 using doom::video::Screen;
 using doom::wad::WadFile;
 
@@ -54,18 +55,21 @@ const Graphics& graphics() {
         for (int i = 0; i < 128; ++i) {
             rows += static_cast<char>(i);
         }
-        return Graphics(WadFile(makeTextures(
-            {plain(10), plain(20), plain(30), plain(40), makePatch(columns), makePatch({64, rows}), plain('\xff')},
-            {
-                makeTexture("FIRST", 64, 128, {place(0)}),
-                makeTexture("STARTAN3", 64, 128, {place(0)}),
-                makeTexture("STEP1", 64, 128, {place(1)}),
-                makeTexture("BROWN1", 64, 128, {place(2)}),
-                makeTexture("DOOR", 64, 128, {place(3)}),
-                makeTexture("COLUMNS", 64, 128, {place(4)}),
-                makeTexture("ROWS", 64, 72, {place(5)}),
-                makeTexture("LIGHT", 64, 128, {place(6)}),
-            })));
+        return Graphics(
+            WadFile(makeTextures({plain(10), plain(20), plain(30), plain(40), makePatch(columns), makePatch({64, rows}),
+                                  plain('\xff'), plain(50)},
+                                 {
+                                     makeTexture("FIRST", 64, 128, {place(0)}),
+                                     makeTexture("STARTAN3", 64, 128, {place(0)}),
+                                     makeTexture("STEP1", 64, 128, {place(1)}),
+                                     makeTexture("BROWN1", 64, 128, {place(2)}),
+                                     makeTexture("DOOR", 64, 128, {place(3)}),
+                                     makeTexture("COLUMNS", 64, 128, {place(4)}),
+                                     makeTexture("ROWS", 64, 72, {place(5)}),
+                                     makeTexture("LIGHT", 64, 128, {place(6)}),
+                                     makeTexture("SKY1", 64, 128, {place(7)}),
+                                 },
+                                 {plainFlat("FLOOR4_8", 60), plainFlat("CEIL3_5", 70), plainFlat("NUKAGE1", 80)})));
     }();
     return kGraphics;
 }
@@ -100,10 +104,10 @@ TEST_CASE("Walls looks through a two sided line", "[render]") {
     // To the east there is the step and, at 96 units, the wall of the second room. A unit takes 160 / 96 = 1.67 pixels:
     // its ceiling is 32 above the eyes, 53 pixels, and its floor 32 below them
     const Screen east = look(twoRooms(), Angle{});
-    CHECK(pixelAt(east, 160, 45) == 195); // the sky
+    CHECK(pixelAt(east, 160, 45) == 50); // the sky
     CHECK(pixelAt(east, 160, 49) == 30);
     CHECK(pixelAt(east, 160, 151) == 30);
-    CHECK(pixelAt(east, 160, 155) == 64); // its floor, with light 255
+    CHECK(pixelAt(east, 160, 155) == 80); // its floor, with light 255
 }
 
 TEST_CASE("Walls does not draw walls from behind", "[render]") {
@@ -118,9 +122,9 @@ TEST_CASE("Walls draws the step and the upper wall between two sectors", "[rende
     map.sides[1].topTexture = "DOOR";
     const Screen east = look(map, Angle{}, 4);
     CHECK(pixelAt(east, 160, 14) == 40); // the upper wall ends here
-    CHECK(pixelAt(east, 160, 15) == 195);
+    CHECK(pixelAt(east, 160, 15) == 50);
     CHECK(pixelAt(east, 160, 100) == 30);
-    CHECK(pixelAt(east, 160, 185) == 64);
+    CHECK(pixelAt(east, 160, 185) == 80);
     CHECK(pixelAt(east, 160, 186) == 20); // and here starts the step
 }
 
@@ -128,7 +132,7 @@ TEST_CASE("Walls lets the sky go on over a lower one", "[render]") {
     Map map = twoRooms();
     map.sides[1].topTexture = "DOOR";
     map.sectors[0].ceilingPicture = "F_SKY1";
-    CHECK(pixelAt(look(map, Angle{}, 4), 160, 5) == 195);
+    CHECK(pixelAt(look(map, Angle{}, 4), 160, 5) == 50);
 }
 
 TEST_CASE("Walls draws a closed door like a wall", "[render]") {

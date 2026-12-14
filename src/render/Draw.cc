@@ -13,14 +13,14 @@
 
 namespace doom::render {
 
-// Goes down the screen one pixel at a time, and down the texture 1 / scale each time. The numbers are unsigned because
-// they can overflow: it does no harm, since only the remainder of 128 is used
+// The positions in the texture are unsigned because they can overflow: it does no harm, since only the remainder of 128
+// is used
 void drawColumn(video::Screen& screen, int x, int first, int last, const TexturedColumn& column) {
     if (first > last) {
         return;
     }
 
-    const std::uint32_t step = 0xffffffffU / static_cast<std::uint32_t>(column.scale.raw()); // dc_iscale
+    const auto step = static_cast<std::uint32_t>(column.step.raw());
     const auto rowsFromCenter = static_cast<std::uint32_t>(first - View::kCenterY);
     std::uint32_t row = static_cast<std::uint32_t>(column.top.raw()) + (rowsFromCenter * step);
 
@@ -31,6 +31,23 @@ void drawColumn(video::Screen& screen, int x, int first, int last, const Texture
         pixels[pixel] = column.colors[column.pixels[(row >> math::Fixed::kFractionBits) % Texture::kRows]];
         pixel += video::Screen::kWidth;
         row += step;
+    }
+}
+
+void drawSpan(video::Screen& screen, int y, int first, int last, const TexturedSpan& span) {
+    constexpr std::uint32_t kSize = 64;
+    std::uint32_t flatX = span.x;
+    std::uint32_t flatY = span.y;
+
+    const std::span<std::uint8_t> pixels = screen.pixels();
+    const std::size_t row = static_cast<std::size_t>(y) * video::Screen::kWidth;
+
+    for (int x = first; x <= last; ++x) {
+        const std::uint32_t column = (flatX >> math::Fixed::kFractionBits) % kSize;
+        const std::uint32_t line = (flatY >> math::Fixed::kFractionBits) % kSize;
+        pixels[row + static_cast<std::size_t>(x)] = span.colors[span.pixels[(line * kSize) + column]];
+        flatX += static_cast<std::uint32_t>(span.stepX.raw());
+        flatY += static_cast<std::uint32_t>(span.stepY.raw());
     }
 }
 

@@ -25,8 +25,18 @@ public:
     // `scale` is how large the wall is seen: the farther away, the darker.
     ColorMap forWall(int light, math::Fixed scale) const;
 
+    // The colors of a floor or a ceiling (zlight), with its distance towards the front.
+    ColorMap forFloor(int light, math::Fixed distance) const;
+
+    // The colors as they are.
+    ColorMap full() const { return map(0); }
+
 private:
     static constexpr int kMapCount = 32; // NUMCOLORMAPS
+
+    // `closeness` is how many maps lighter it gets for being near
+    ColorMap forLight(int light, int closeness) const;
+    ColorMap map(int number) const;
 
     std::vector<std::uint8_t> colors_;
 };
